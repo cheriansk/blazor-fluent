@@ -8,7 +8,7 @@
 <span class="badge badge-tenant">DbSet: ResourceRates</span>
 <span class="badge badge-tenant" title="Database Table Name">Table: ResourceRateEntity</span>
 <a class="badge badge-base" href="ProjectScopedEntity.html">Base: ProjectScopedEntity</a>
-<a class="badge badge-base" style="background:#004b50;" href="IVersionedEntity.html">Implements: IVersionedEntity</a>
+<a class="badge badge-base" style="background:#004b50;" href="IUnversionedEntity.html">Implements: IUnversionedEntity</a>
 <a class="badge badge-base" style="background:#004b50;" href="ISoftDeletableEntity.html">Implements: ISoftDeletableEntity</a>
 </div></div>
 <div style="display:flex; gap:8px;">
@@ -41,14 +41,14 @@ g.entityBox:hover, g[id*="entity-"]:hover, g.classGroup:hover { filter: drop-sha
 erDiagram
     ISoftDeletableEntity {
     }
-    IVersionedEntity {
+    IUnversionedEntity {
     }
     ProjectScopedEntity {
     }
     ResourceRateEntity {
     }
     ProjectScopedEntity ||--|| ResourceRateEntity : "extends"
-    IVersionedEntity ||--o{ ResourceRateEntity : "implements"
+    IUnversionedEntity ||--o{ ResourceRateEntity : "implements"
     ISoftDeletableEntity ||--o{ ResourceRateEntity : "implements"
 </pre></div>
 </div>
@@ -56,27 +56,21 @@ erDiagram
 <div class="card-title">Architectural Markers & Security Gates</div>
 <div class="entity-meta">
 <span class="badge badge-softdelete" title="Soft-deletable record via QueryFilters.SoftDelete">[Soft Deletable]</span>
-<span class="badge badge-base" title="Concurrency version tracking">[Versioned]</span>
 </div>
-<div class="desc-box" style="margin-top: 14px;">Hourly billing/cost rate assigned to a project resource within a versioned plan.</div>
+<div class="desc-box" style="margin-top: 14px;">Hourly billing/cost rate assigned to a project resource.</div>
 </div>
 <div class="card">
-<div class="card-title">Properties & Fields (26)</div>
+<div class="card-title">Properties & Fields (21)</div>
 <table><thead><tr><th>Property</th><th>Type</th><th>Nullable</th><th>Origin / Inheritance</th><th>Description</th></tr></thead><tbody>
 <tr><td class="prop-name">ProjectResourceId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">HourlyRate </td><td><span class="code-type">decimal</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">CurrencyCode </td><td><span class="code-type">string</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">EffectiveFromDate </td><td><span class="code-type">DateTime?</span></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">EffectiveToDate </td><td><span class="code-type">DateTime?</span></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">RevisionHeaderId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">RelId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">VerNum </td><td><span class="code-type">int</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">ParentRowId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">IsDeleted </td><td><span class="code-type">bool</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">DeletedAtUtc </td><td><span class="code-type">DateTime?</span></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">DeletedBy </td><td><span class="code-type">string?</span></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">ProjectResource <span class="fk-pill">NAV</span></td><td><a href="ProjectResourceEntity.html" class="code-type">ProjectResourceEntity?</a></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">RevisionHeader <span class="fk-pill">NAV</span></td><td><a href="RevisionHeaderEntity.html" class="code-type">RevisionHeaderEntity?</a></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
 <tr><td class="prop-name">ProjectId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid?</span></td><td>Yes</td><td><a href="ProjectScopedEntity.html" class="badge badge-base" style="font-size:10px;">from ProjectScopedEntity</a></td><td>-</td></tr>
 <tr><td class="prop-name">ProgramId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid?</span></td><td>Yes</td><td><a href="ProgramScopedEntity.html" class="badge badge-base" style="font-size:10px;">from ProgramScopedEntity</a></td><td>-</td></tr>
 <tr><td class="prop-name">TenantId </td><td><span class="code-type">Guid</span></td><td>No</td><td><a href="TenantScopedEntity.html" class="badge badge-base" style="font-size:10px;">from TenantScopedEntity</a></td><td>-</td></tr>
@@ -114,7 +108,7 @@ classDiagram
     class ISoftDeletableEntity {
         <<interface>>
     }
-    class IVersionedEntity {
+    class IUnversionedEntity {
         <<interface>>
     }
     class ProgramScopedEntity {
@@ -131,7 +125,7 @@ classDiagram
     BaseEntity <|-- TenantScopedEntity : extends
     IConcurrency <|.. BaseEntity : implements
     ISoftDeletableEntity <|.. ResourceRateEntity : implements
-    IVersionedEntity <|.. ResourceRateEntity : implements
+    IUnversionedEntity <|.. ResourceRateEntity : implements
     ProgramScopedEntity <|-- ProjectScopedEntity : extends
     ProjectScopedEntity <|-- ResourceRateEntity : extends
     TenantScopedEntity <|-- ProgramScopedEntity : extends
@@ -140,7 +134,7 @@ classDiagram
 mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose", er: { useMaxWidth: false } });
 const activeEntityRels = [
     { parent: 'ProjectScopedEntity', child: 'ResourceRateEntity', label: 'extends' },
-    { parent: 'IVersionedEntity', child: 'ResourceRateEntity', label: 'implements' },
+    { parent: 'IUnversionedEntity', child: 'ResourceRateEntity', label: 'implements' },
     { parent: 'ISoftDeletableEntity', child: 'ResourceRateEntity', label: 'implements' },
 ];
 const entityLookup = {
@@ -154,6 +148,7 @@ const entityLookup = {
     'IImmutableEntity': 'IImmutableEntity.html',
     'IEffectiveDatedEntity': 'IEffectiveDatedEntity.html',
     'IVersionedEntity': 'IVersionedEntity.html',
+    'IVersionableEntity': 'IVersionableEntity.html',
     'IUnversionedEntity': 'IUnversionedEntity.html',
     'IMilestoneLinkedEntity': 'IMilestoneLinkedEntity.html',
     'IScheduledWorkEntity': 'IScheduledWorkEntity.html',
@@ -209,7 +204,6 @@ const entityLookup = {
     'ProjectUserRoleEntity': 'ProjectUserRoleEntity.html',
     'TenantEntity': 'TenantEntity.html',
     'TenantUserEntity': 'TenantUserEntity.html',
-    'RevisionHeaderEntity': 'RevisionHeaderEntity.html',
 };
 
 let entityDiagScale = 1.0;

@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Resources;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -38,16 +39,11 @@ public class ResourceAllocationEntityConfiguration : IEntityTypeConfiguration<Re
             .HasForeignKey(x => x.ProjectResourceId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(x => x.RevisionHeader)
-            .WithMany()
-            .HasForeignKey(x => x.RevisionHeaderId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.ProjectId, x.AllocationDate })
+            .HasDatabaseName("IX_ResourceAllocations_Project_Date");
 
-        builder.HasIndex(x => new { x.RevisionHeaderId, x.AllocationDate })
-            .HasDatabaseName("IX_ResourceAllocations_Plan_Date");
-
-        builder.HasIndex(x => new { x.ProjectResourceId, x.RevisionHeaderId })
-            .HasDatabaseName("IX_ResourceAllocations_Resource_Plan");
+        builder.HasIndex(x => new { x.ProjectResourceId, x.AllocationDate })
+            .HasDatabaseName("IX_ResourceAllocations_Resource_Date");
     }
 }
 
@@ -69,12 +65,7 @@ public class ResourceRateEntityConfiguration : IEntityTypeConfiguration<Resource
             .HasForeignKey(x => x.ProjectResourceId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(x => x.RevisionHeader)
-            .WithMany()
-            .HasForeignKey(x => x.RevisionHeaderId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        builder.HasIndex(x => new { x.RevisionHeaderId, x.ProjectResourceId })
-            .HasDatabaseName("IX_ResourceRates_Plan_Resource");
+        builder.HasIndex(x => new { x.ProjectId, x.ProjectResourceId })
+            .HasDatabaseName("IX_ResourceRates_Project_Resource");
     }
 }

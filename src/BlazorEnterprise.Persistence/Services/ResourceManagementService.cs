@@ -1,11 +1,8 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Identity;
 using BlazorEnterprise.Core.Domain.Resources;
-using BlazorEnterprise.Core.Domain.Tasks;
-using BlazorEnterprise.Core.Domain.Tenancy;
-using BlazorEnterprise.Core.Domain.Versioning;
 using BlazorEnterprise.Core.Dtos;
-using BlazorEnterprise.Core.Models;
 using BlazorEnterprise.Persistence.Context;
 using BlazorEnterprise.Shared.DataListTypes;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +13,6 @@ namespace BlazorEnterprise.Persistence.Services;
 public class ResourceManagementService : IResourceManagementService
 {
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
-    private readonly IRevisionService _revisionService;
     private readonly ITenantContext _tenantContext;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _dateTimeProvider;
@@ -24,14 +20,12 @@ public class ResourceManagementService : IResourceManagementService
 
     public ResourceManagementService(
         IDbContextFactory<AppDbContext> dbFactory,
-        IRevisionService revisionService,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         IDateTimeProvider dateTimeProvider,
         ILogger<ResourceManagementService> logger)
     {
         _dbFactory = dbFactory;
-        _revisionService = revisionService;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _dateTimeProvider = dateTimeProvider;
@@ -41,11 +35,6 @@ public class ResourceManagementService : IResourceManagementService
     public async Task<List<ProjectResourceDto>> GetProjectResourcesAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var activePlan = await _revisionService.GetActiveRevisionAsync(
-            TaskLevelEnum.Project,
-            VersionedFeatureTypeEnum.ResourceAllocationPlan,
-            projectId: projectId,
-            cancellationToken: cancellationToken);
 
         var resources = await context.ProjectResources
             .AsNoTracking()
@@ -55,17 +44,14 @@ public class ResourceManagementService : IResourceManagementService
             .ToListAsync(cancellationToken);
 
         var rates = new Dictionary<Guid, (decimal Rate, string Currency)>();
-        if (activePlan != null)
-        {
-            var rateEntities = await context.ResourceRates
-                .AsNoTracking()
-                .Where(r => r.RevisionHeaderId == activePlan.Id && !r.IsDeleted)
-                .ToListAsync(cancellationToken);
+        var rateEntities = await context.ResourceRates
+            .AsNoTracking()
+            .Where(r => r.ProjectId == projectId && !r.IsDeleted)
+            .ToListAsync(cancellationToken);
 
-            foreach (var r in rateEntities)
-            {
-                rates[r.ProjectResourceId] = (r.HourlyRate, r.CurrencyCode);
-            }
+        foreach (var r in rateEntities)
+        {
+            rates[r.ProjectResourceId] = (r.HourlyRate, r.CurrencyCode);
         }
 
         return resources.Select(r => new ProjectResourceDto
@@ -112,6 +98,7 @@ public class ResourceManagementService : IResourceManagementService
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var existing = await context.ProjectResources
+            .AsTracking()
             .FirstOrDefaultAsync(r => r.ProjectId == projectId && r.UserEntityId == userEntityId, cancellationToken);
 
         if (existing != null)
@@ -143,7 +130,7 @@ public class ResourceManagementService : IResourceManagementService
     public async Task RemoveResourceAsync(Guid projectResourceId, CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var resource = await context.ProjectResources.FindAsync([projectResourceId], cancellationToken);
+        var resource = await context.ProjectResources.AsTracking().FirstOrDefaultAsync(r => r.Id == projectResourceId, cancellationToken);
         if (resource == null) return;
 
         resource.IsDeleted = true;
@@ -155,69 +142,20 @@ public class ResourceManagementService : IResourceManagementService
     public async Task UpdateResourceRoleAsync(Guid projectResourceId, ProjectResourceRoleEnum newRole, CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var resource = await context.ProjectResources.FindAsync([projectResourceId], cancellationToken);
+        var resource = await context.ProjectResources.AsTracking().FirstOrDefaultAsync(r => r.Id == projectResourceId, cancellationToken);
         if (resource == null) return;
 
         resource.Role = newRole;
         context.IsTransactionScopeCommitAuthorized = true; try { await context.SaveChangesAsync(cancellationToken); } finally { context.IsTransactionScopeCommitAuthorized = false; }
     }
 
-    public async Task<RevisionHeaderEntity> GetOrCreateDraftAllocationPlanAsync(Guid projectId, CancellationToken cancellationToken = default)
-    {
-        var revisions = await _revisionService.GetRevisionsAsync(
-            TaskLevelEnum.Project,
-            VersionedFeatureTypeEnum.ResourceAllocationPlan,
-            projectId: projectId,
-            cancellationToken: cancellationToken);
-
-        var existingDraft = revisions.FirstOrDefault(r => r.Status == RevisionStatusEnum.Draft);
-        if (existingDraft != null)
-        {
-            await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-            var header = await context.RevisionHeaders.FindAsync([existingDraft.Id], cancellationToken);
-            if (header != null) return header;
-        }
-
-        var active = revisions.FirstOrDefault(r => r.Status == RevisionStatusEnum.Active);
-        var draft = await _revisionService.CreateDraftAsync(
-            TaskLevelEnum.Project,
-            VersionedFeatureTypeEnum.ResourceAllocationPlan,
-            $"Allocation Plan v{revisions.Count + 1}",
-            sourceRevisionHeaderId: active?.Id,
-            projectId: projectId,
-            cancellationToken: cancellationToken);
-
-        return draft;
-    }
-
     public async Task<ResourcePlanSummaryDto> GetResourcePlanSummaryAsync(
         Guid projectId,
-        Guid? revisionHeaderId = null,
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var project = await context.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
         if (project == null) throw new InvalidOperationException($"Project {projectId} not found.");
-
-        RevisionHeaderEntity? header = null;
-        if (revisionHeaderId.HasValue)
-        {
-            header = await context.RevisionHeaders.FindAsync([revisionHeaderId.Value], cancellationToken);
-        }
-
-        if (header == null)
-        {
-            header = await _revisionService.GetActiveRevisionAsync(
-                TaskLevelEnum.Project,
-                VersionedFeatureTypeEnum.ResourceAllocationPlan,
-                projectId: projectId,
-                cancellationToken: cancellationToken);
-        }
-
-        if (header == null)
-        {
-            header = await GetOrCreateDraftAllocationPlanAsync(projectId, cancellationToken);
-        }
 
         var startDate = project.StartDate.Date;
         var endDate = project.DueDate.Date;
@@ -238,12 +176,12 @@ public class ResourceManagementService : IResourceManagementService
 
         var allocations = await context.ResourceAllocations
             .AsNoTracking()
-            .Where(a => a.RevisionHeaderId == header.Id && !a.IsDeleted)
+            .Where(a => a.ProjectId == projectId && !a.IsDeleted)
             .ToListAsync(cancellationToken);
 
         var rates = await context.ResourceRates
             .AsNoTracking()
-            .Where(r => r.RevisionHeaderId == header.Id && !r.IsDeleted)
+            .Where(r => r.ProjectId == projectId && !r.IsDeleted)
             .ToDictionaryAsync(r => r.ProjectResourceId, r => r.HourlyRate, cancellationToken);
 
         var resourceSummaries = new List<ResourceDailyAllocationDto>();
@@ -282,9 +220,6 @@ public class ResourceManagementService : IResourceManagementService
 
         return new ResourcePlanSummaryDto
         {
-            RevisionHeaderId = header.Id,
-            VerNum = header.VerNum,
-            Status = header.Status,
             StartDate = startDate,
             EndDate = endDate,
             Dates = dates,
@@ -295,24 +230,20 @@ public class ResourceManagementService : IResourceManagementService
     }
 
     public async Task SetResourceAllocationAsync(
-        Guid revisionHeaderId,
+        Guid projectId,
         Guid projectResourceId,
         DateTime date,
         int allocationPercentage,
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var header = await context.RevisionHeaders.FindAsync([revisionHeaderId], cancellationToken);
-        if (header == null) throw new InvalidOperationException("Allocation plan not found.");
-        if (header.Status != RevisionStatusEnum.Draft)
-            throw new InvalidOperationException("Cannot modify finalized or locked plan.");
-
-        var resource = await context.ProjectResources.FindAsync([projectResourceId], cancellationToken);
+        var resource = await context.ProjectResources.AsNoTracking().FirstOrDefaultAsync(r => r.Id == projectResourceId, cancellationToken);
         if (resource == null) throw new InvalidOperationException("Resource not found.");
 
         var allocDateTime = DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
         var existing = await context.ResourceAllocations
-            .FirstOrDefaultAsync(a => a.RevisionHeaderId == revisionHeaderId &&
+            .AsTracking()
+            .FirstOrDefaultAsync(a => a.ProjectId == projectId &&
                                       a.ProjectResourceId == projectResourceId &&
                                       a.AllocationDate == allocDateTime, cancellationToken);
 
@@ -327,11 +258,8 @@ public class ResourceManagementService : IResourceManagementService
             {
                 Id = Guid.CreateVersion7(),
                 TenantId = _tenantContext.TenantId,
-                ProjectId = resource.ProjectId,
+                ProjectId = resource.ProjectId ?? projectId,
                 ProjectResourceId = projectResourceId,
-                RevisionHeaderId = revisionHeaderId,
-                RelId = Guid.CreateVersion7(),
-                VerNum = header.VerNum,
                 AllocationDate = allocDateTime,
                 AllocationPercentage = allocationPercentage
             };
@@ -342,7 +270,7 @@ public class ResourceManagementService : IResourceManagementService
     }
 
     public async Task BulkSetAllocationAsync(
-        Guid revisionHeaderId,
+        Guid projectId,
         Guid projectResourceId,
         DateTime startDate,
         DateTime endDate,
@@ -350,19 +278,15 @@ public class ResourceManagementService : IResourceManagementService
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var header = await context.RevisionHeaders.FindAsync([revisionHeaderId], cancellationToken);
-        if (header == null) throw new InvalidOperationException("Allocation plan not found.");
-        if (header.Status != RevisionStatusEnum.Draft)
-            throw new InvalidOperationException("Cannot modify finalized or locked plan.");
-
-        var resource = await context.ProjectResources.FindAsync([projectResourceId], cancellationToken);
+        var resource = await context.ProjectResources.AsNoTracking().FirstOrDefaultAsync(r => r.Id == projectResourceId, cancellationToken);
         if (resource == null) throw new InvalidOperationException("Resource not found.");
 
         var startDateTime = DateTime.SpecifyKind(startDate.Date, DateTimeKind.Utc);
         var endDateTime = DateTime.SpecifyKind(endDate.Date, DateTimeKind.Utc);
 
         var existingAllocations = await context.ResourceAllocations
-            .Where(a => a.RevisionHeaderId == revisionHeaderId &&
+            .AsTracking()
+            .Where(a => a.ProjectId == projectId &&
                         a.ProjectResourceId == projectResourceId &&
                         a.AllocationDate >= startDateTime &&
                         a.AllocationDate <= endDateTime)
@@ -384,11 +308,8 @@ public class ResourceManagementService : IResourceManagementService
                 {
                     Id = Guid.CreateVersion7(),
                     TenantId = _tenantContext.TenantId,
-                    ProjectId = resource.ProjectId,
+                    ProjectId = resource.ProjectId ?? projectId,
                     ProjectResourceId = projectResourceId,
-                    RevisionHeaderId = revisionHeaderId,
-                    RelId = Guid.CreateVersion7(),
-                    VerNum = header.VerNum,
                     AllocationDate = allocDateTime,
                     AllocationPercentage = allocationPercentage
                 };
@@ -408,7 +329,7 @@ public class ResourceManagementService : IResourceManagementService
     }
 
     public async Task CopyPreviousDayAllocationAsync(
-        Guid revisionHeaderId,
+        Guid projectId,
         Guid projectResourceId,
         DateTime targetDate,
         CancellationToken cancellationToken = default)
@@ -418,35 +339,19 @@ public class ResourceManagementService : IResourceManagementService
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
         var prev = await context.ResourceAllocations
             .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.RevisionHeaderId == revisionHeaderId &&
+            .FirstOrDefaultAsync(a => a.ProjectId == projectId &&
                                       a.ProjectResourceId == projectResourceId &&
                                       a.AllocationDate == prevDateTime && !a.IsDeleted, cancellationToken);
 
         var pct = prev?.AllocationPercentage ?? 0;
-        await SetResourceAllocationAsync(revisionHeaderId, projectResourceId, targetDate, pct, cancellationToken);
+        await SetResourceAllocationAsync(projectId, projectResourceId, targetDate, pct, cancellationToken);
     }
 
     public async Task<List<ProjectResourceDto>> GetRateCardAsync(
         Guid projectId,
-        Guid? revisionHeaderId = null,
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        Guid targetPlanId;
-        if (revisionHeaderId.HasValue)
-        {
-            targetPlanId = revisionHeaderId.Value;
-        }
-        else
-        {
-            var active = await _revisionService.GetActiveRevisionAsync(
-                TaskLevelEnum.Project,
-                VersionedFeatureTypeEnum.ResourceAllocationPlan,
-                projectId: projectId,
-                cancellationToken: cancellationToken);
-
-            targetPlanId = active?.Id ?? (await GetOrCreateDraftAllocationPlanAsync(projectId, cancellationToken)).Id;
-        }
 
         var resources = await context.ProjectResources
             .AsNoTracking()
@@ -457,7 +362,7 @@ public class ResourceManagementService : IResourceManagementService
 
         var rates = await context.ResourceRates
             .AsNoTracking()
-            .Where(r => r.RevisionHeaderId == targetPlanId && !r.IsDeleted)
+            .Where(r => r.ProjectId == projectId && !r.IsDeleted)
             .ToDictionaryAsync(r => r.ProjectResourceId, cancellationToken);
 
         return resources.Select(r => new ProjectResourceDto
@@ -474,23 +379,19 @@ public class ResourceManagementService : IResourceManagementService
     }
 
     public async Task SetResourceRateAsync(
-        Guid revisionHeaderId,
+        Guid projectId,
         Guid projectResourceId,
         decimal hourlyRate,
         string currency = "USD",
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var header = await context.RevisionHeaders.FindAsync([revisionHeaderId], cancellationToken);
-        if (header == null) throw new InvalidOperationException("Allocation plan not found.");
-        if (header.Status != RevisionStatusEnum.Draft)
-            throw new InvalidOperationException("Rates can only be updated on a draft plan.");
-
-        var resource = await context.ProjectResources.FindAsync([projectResourceId], cancellationToken);
+        var resource = await context.ProjectResources.AsNoTracking().FirstOrDefaultAsync(r => r.Id == projectResourceId, cancellationToken);
         if (resource == null) throw new InvalidOperationException("Resource not found.");
 
         var existing = await context.ResourceRates
-            .FirstOrDefaultAsync(r => r.RevisionHeaderId == revisionHeaderId &&
+            .AsTracking()
+            .FirstOrDefaultAsync(r => r.ProjectId == projectId &&
                                       r.ProjectResourceId == projectResourceId, cancellationToken);
 
         if (existing != null)
@@ -505,11 +406,8 @@ public class ResourceManagementService : IResourceManagementService
             {
                 Id = Guid.CreateVersion7(),
                 TenantId = _tenantContext.TenantId,
-                ProjectId = resource.ProjectId,
+                ProjectId = resource.ProjectId ?? projectId,
                 ProjectResourceId = projectResourceId,
-                RevisionHeaderId = revisionHeaderId,
-                RelId = Guid.CreateVersion7(),
-                VerNum = header.VerNum,
                 HourlyRate = hourlyRate,
                 CurrencyCode = currency
             };
@@ -520,7 +418,6 @@ public class ResourceManagementService : IResourceManagementService
     }
 
     public async Task BulkSetRateByRoleAsync(
-        Guid revisionHeaderId,
         Guid projectId,
         ProjectResourceRoleEnum role,
         decimal hourlyRate,
@@ -528,12 +425,9 @@ public class ResourceManagementService : IResourceManagementService
         CancellationToken cancellationToken = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var header = await context.RevisionHeaders.FindAsync([revisionHeaderId], cancellationToken);
-        if (header == null) throw new InvalidOperationException("Allocation plan not found.");
-        if (header.Status != RevisionStatusEnum.Draft)
-            throw new InvalidOperationException("Cannot modify finalized or locked plan.");
 
         var resources = await context.ProjectResources
+            .AsNoTracking()
             .Where(r => r.ProjectId == projectId && r.Role == role && !r.IsDeleted)
             .ToListAsync(cancellationToken);
 
@@ -541,7 +435,8 @@ public class ResourceManagementService : IResourceManagementService
 
         var resourceIds = resources.Select(r => r.Id).ToList();
         var existingRates = await context.ResourceRates
-            .Where(r => r.RevisionHeaderId == revisionHeaderId && resourceIds.Contains(r.ProjectResourceId))
+            .AsTracking()
+            .Where(r => r.ProjectId == projectId && resourceIds.Contains(r.ProjectResourceId))
             .ToListAsync(cancellationToken);
 
         var ratesByResource = existingRates.ToDictionary(r => r.ProjectResourceId, r => r);
@@ -562,9 +457,6 @@ public class ResourceManagementService : IResourceManagementService
                     TenantId = _tenantContext.TenantId,
                     ProjectId = projectId,
                     ProjectResourceId = res.Id,
-                    RevisionHeaderId = revisionHeaderId,
-                    RelId = Guid.CreateVersion7(),
-                    VerNum = header.VerNum,
                     HourlyRate = hourlyRate,
                     CurrencyCode = currency
                 };
@@ -581,21 +473,5 @@ public class ResourceManagementService : IResourceManagementService
         {
             context.IsTransactionScopeCommitAuthorized = false;
         }
-    }
-
-    public async Task<List<RevisionSummaryDto>> GetAllocationPlanHistoryAsync(Guid projectId, CancellationToken cancellationToken = default)
-    {
-        return await _revisionService.GetRevisionsAsync(
-            TaskLevelEnum.Project,
-            VersionedFeatureTypeEnum.ResourceAllocationPlan,
-            projectId: projectId,
-            cancellationToken: cancellationToken);
-    }
-
-    public async Task<bool> IsAllocationPlanLockedAsync(Guid revisionHeaderId, CancellationToken cancellationToken = default)
-    {
-        await using var context = await _dbFactory.CreateDbContextAsync(cancellationToken);
-        var header = await context.RevisionHeaders.FindAsync([revisionHeaderId], cancellationToken);
-        return header == null || header.Status != RevisionStatusEnum.Draft;
     }
 }

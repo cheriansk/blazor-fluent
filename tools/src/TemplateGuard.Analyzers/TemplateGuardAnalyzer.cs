@@ -878,24 +878,26 @@ namespace TemplateGuard.Analyzers
                     "implements multiple conflicting deletion markers. An entity must implement at most ONE of 'ISoftDeletableEntity', 'IHardDeletableEntity', or 'IImmutableEntity'"));
             }
 
-            // Versioning non-overlap
+            // Versioning non-overlap (exactly one of IVersionedEntity, IVersionableEntity, or IUnversionedEntity)
             var isVersioned = ImplementsInterface(namedType, "IVersionedEntity");
+            var isVersionable = ImplementsInterface(namedType, "IVersionableEntity");
             var isUnversioned = ImplementsInterface(namedType, "IUnversionedEntity");
-            if (!isVersioned && !isUnversioned)
+            var versioningCount = (isVersioned ? 1 : 0) + (isVersionable ? 1 : 0) + (isUnversioned ? 1 : 0);
+            if (versioningCount == 0)
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     RuleTg008,
                     location,
                     namedType.Name,
-                    "must implement either 'IVersionedEntity' or 'IUnversionedEntity'"));
+                    "must implement either 'IUnversionedEntity', 'IVersionedEntity', or 'IVersionableEntity'"));
             }
-            else if (isVersioned && isUnversioned)
+            else if (versioningCount > 1)
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     RuleTg008,
                     location,
                     namedType.Name,
-                    "implements multiple conflicting versioning markers: cannot implement both 'IVersionedEntity' and 'IUnversionedEntity'"));
+                    "implements multiple conflicting versioning markers: must implement only one of 'IUnversionedEntity', 'IVersionedEntity', or 'IVersionableEntity'"));
             }
         }
         private static bool IsApprovedStructuralInitializer(string initText, IPropertySymbol property)

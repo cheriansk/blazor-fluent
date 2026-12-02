@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Shared.Attributes;
 using BlazorEnterprise.Shared.DataListTypes;
 
@@ -37,14 +38,10 @@ public class ResourceDailyAllocationDto
 
 public class ResourcePlanSummaryDto
 {
-    public Guid RevisionHeaderId { get; set; }
-    public int VerNum { get; set; }
-    public RevisionStatusEnum Status { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
     public List<DateTime> Dates { get; set; } = new();
     public List<ResourceDailyAllocationDto> Resources { get; set; } = new();
     public Dictionary<DateTime, int> DailyTotals { get; set; } = new();
     public decimal TotalPlanCost { get; set; }
-    public bool IsLocked => Status != RevisionStatusEnum.Draft;
 }

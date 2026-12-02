@@ -1,4 +1,5 @@
-﻿using BlazorEnterprise.Core.Contracts;
+﻿// [NEED-HUMAN-REVIEW]
+using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Calendar;
 using BlazorEnterprise.Core.Domain.Tasks;
 using BlazorEnterprise.Core.Dtos.Response;
@@ -39,7 +40,7 @@ public class ProjectMilestoneService : IProjectMilestoneService
         _logger = logger;
     }
 
-    public async Task<IReadOnlyList<CalendarEntity>> GetMilestonesByProjectAsync(Guid projectId, Guid? revisionHeaderId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CalendarEntity>> GetMilestonesByProjectAsync(Guid projectId, CancellationToken ct = default)
     {
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
         await _projectAuth.EnsureCanVisitAsync(projectId, operation: "GetMilestonesByProject", ct: ct);
@@ -49,15 +50,6 @@ public class ProjectMilestoneService : IProjectMilestoneService
         var query = _context.Calendars
             .AsNoTracking()
             .Where(m => m.TenantId == tenantId && m.ProjectId == projectId && !m.IsDeleted);
-
-        if (revisionHeaderId.HasValue && revisionHeaderId.Value != Guid.Empty)
-        {
-            query = query.Where(m => m.RevisionHeaderId == revisionHeaderId.Value);
-        }
-        else
-        {
-            query = query.Where(m => m.RevisionHeader!.Status == RevisionStatusEnum.Active);
-        }
 
         return await query.OrderBy(m => m.StartDate).ToListAsync(ct);
     }

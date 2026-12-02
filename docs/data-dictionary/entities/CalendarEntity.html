@@ -8,7 +8,7 @@
 <span class="badge badge-tenant">DbSet: Calendars</span>
 <span class="badge badge-tenant" title="Database Table Name">Table: CalendarEntity</span>
 <a class="badge badge-base" href="BaseCalendarEntity.html">Base: BaseCalendarEntity</a>
-<a class="badge badge-base" style="background:#004b50;" href="IVersionedEntity.html">Implements: IVersionedEntity</a>
+<a class="badge badge-base" style="background:#004b50;" href="IUnversionedEntity.html">Implements: IUnversionedEntity</a>
 </div></div>
 <div style="display:flex; gap:8px;">
 <a href="../diagram.html" class="nav-tab active" style="display:inline-block; background:var(--primary); color:#fff; padding:6px 12px; border-radius:4px; text-decoration:none; font-weight:600; font-size:12px;">🗺️ Full ER Diagram &rarr;</a>
@@ -42,10 +42,10 @@ erDiagram
     }
     CalendarEntity {
     }
-    IVersionedEntity {
+    IUnversionedEntity {
     }
     BaseCalendarEntity ||--|| CalendarEntity : "extends"
-    IVersionedEntity ||--o{ CalendarEntity : "implements"
+    IUnversionedEntity ||--o{ CalendarEntity : "implements"
 </pre></div>
 </div>
 <div class="card">
@@ -53,25 +53,19 @@ erDiagram
 <div class="entity-meta">
 <span class="badge badge-softdelete" title="Soft-deletable record via QueryFilters.SoftDelete">[Soft Deletable]</span>
 <span class="badge badge-date" title="Temporal validity via StartDate / EndDate">[Effective Dated]</span>
-<span class="badge badge-base" title="Concurrency version tracking">[Versioned]</span>
 </div>
-<div class="desc-box" style="margin-top: 14px;">Unified versioned timeline and milestone calendar entity across Program and Project levels. Associated with Program or Project via Hierarchy Scoping (ProgramRelationEntity / ProjectRelationEntity). Implements to participate in multi-draft scenario baselines.</div>
+<div class="desc-box" style="margin-top: 14px;">Unified timeline and milestone calendar entity across Program and Project levels. Associated with Program or Project via Hierarchy Scoping (ProgramRelationEntity / ProjectRelationEntity).</div>
 </div>
 <div class="card">
-<div class="card-title">Properties & Fields (31)</div>
+<div class="card-title">Properties & Fields (26)</div>
 <table><thead><tr><th>Property</th><th>Type</th><th>Nullable</th><th>Origin / Inheritance</th><th>Description</th></tr></thead><tbody>
-<tr><td class="prop-name">ParentProgramCalendarId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid?</span></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Optional identifier linking project-level milestone gates to parent program timeline entries. Stores the RelId of the parent program calendar row for cross-revision lineage.</td></tr>
-<tr><td class="prop-name">RevisionHeaderId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Foreign key identifier to the governing RevisionHeaderEntity.</td></tr>
-<tr><td class="prop-name">RelId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Lineage identity tracking this logical calendar row across all revisions and drafts. Strictly immutable once set. Brand-new rows receive RelId = Id.</td></tr>
-<tr><td class="prop-name">VerNum </td><td><span class="code-type">int</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Formal schedule baseline revision version number matching the RevisionHeaderEntity.</td></tr>
-<tr><td class="prop-name">ParentRowId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Soft relation: The primary key Id of the parent version row from which this row was cloned. Guid.Empty indicates a root baseline or brand-new row.</td></tr>
-<tr><td class="prop-name">RevisionHeader <span class="fk-pill">NAV</span></td><td><a href="RevisionHeaderEntity.html" class="code-type">RevisionHeaderEntity?</a></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
+<tr><td class="prop-name">ParentProgramCalendarId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid?</span></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Optional identifier linking project-level milestone gates to parent program timeline entries.</td></tr>
 <tr><td class="prop-name">ParentTimeline <span class="fk-pill">NAV</span></td><td><a href="CalendarEntity.html" class="code-type">CalendarEntity?</a></td><td>Yes</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Governing parent timeline row when this entry is a Milestone.</td></tr>
 <tr><td class="prop-name">Milestones <span class="fk-pill">1:N</span></td><td><span class="code-type">ICollection<CalendarEntity></span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>Child milestones scheduled under this timeline row.</td></tr>
 <tr><td class="prop-name">Title </td><td><span class="code-type">string</span></td><td>No</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Title for the Event</td></tr>
 <tr><td class="prop-name">Description </td><td><span class="code-type">string?</span></td><td>Yes</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Event description, scope summary, or release notes.</td></tr>
 <tr><td class="prop-name">OwnerEmails </td><td><span class="code-type">string?</span></td><td>Yes</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Semicolon-separated list of owner emails for Milestone entries.</td></tr>
-<tr><td class="prop-name">ParentTimelineId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid?</span></td><td>Yes</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Optional foreign key pointing to the parent timeline row (when EntryType is Milestone). Stores the RelId of the parent timeline to ensure lineage continuity across revisions.</td></tr>
+<tr><td class="prop-name">ParentTimelineId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid?</span></td><td>Yes</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Optional foreign key pointing to the parent timeline row (when EntryType is Milestone).</td></tr>
 <tr><td class="prop-name">StartDate </td><td><span class="code-type">DateTime</span></td><td>No</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Effective start date in UTC (Date-level precision).</td></tr>
 <tr><td class="prop-name">EndDate </td><td><span class="code-type">DateTime?</span></td><td>Yes</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Effective end date in UTC (Date-level precision). Required for all entries. For single-day milestones, EndDate equals StartDate.</td></tr>
 <tr><td class="prop-name">EntryType </td><td><span class="code-type">CalendarEntryTypeEnum</span></td><td>No</td><td><a href="BaseCalendarEntity.html" class="badge badge-base" style="font-size:10px;">from BaseCalendarEntity</a></td><td>Classification category of this calendar entry (Milestone, Sprint, Release, Deadline, etc.).</td></tr>
@@ -132,7 +126,7 @@ classDiagram
     class ISoftDeletableEntity {
         <<interface>>
     }
-    class IVersionedEntity {
+    class IUnversionedEntity {
         <<interface>>
     }
     class ProgramScopedEntity {
@@ -149,7 +143,7 @@ classDiagram
     IConcurrency <|.. BaseEntity : implements
     IEffectiveDatedEntity <|.. BaseCalendarEntity : implements
     ISoftDeletableEntity <|.. BaseCalendarEntity : implements
-    IVersionedEntity <|.. CalendarEntity : implements
+    IUnversionedEntity <|.. CalendarEntity : implements
     ProgramScopedEntity <|-- ProjectScopedEntity : extends
     ProjectScopedEntity <|-- BaseCalendarEntity : extends
     TenantScopedEntity <|-- ProgramScopedEntity : extends
@@ -158,7 +152,7 @@ classDiagram
 mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose", er: { useMaxWidth: false } });
 const activeEntityRels = [
     { parent: 'BaseCalendarEntity', child: 'CalendarEntity', label: 'extends' },
-    { parent: 'IVersionedEntity', child: 'CalendarEntity', label: 'implements' },
+    { parent: 'IUnversionedEntity', child: 'CalendarEntity', label: 'implements' },
 ];
 const entityLookup = {
     'AuditRecordEntity': 'AuditRecordEntity.html',
@@ -171,6 +165,7 @@ const entityLookup = {
     'IImmutableEntity': 'IImmutableEntity.html',
     'IEffectiveDatedEntity': 'IEffectiveDatedEntity.html',
     'IVersionedEntity': 'IVersionedEntity.html',
+    'IVersionableEntity': 'IVersionableEntity.html',
     'IUnversionedEntity': 'IUnversionedEntity.html',
     'IMilestoneLinkedEntity': 'IMilestoneLinkedEntity.html',
     'IScheduledWorkEntity': 'IScheduledWorkEntity.html',
@@ -226,7 +221,6 @@ const entityLookup = {
     'ProjectUserRoleEntity': 'ProjectUserRoleEntity.html',
     'TenantEntity': 'TenantEntity.html',
     'TenantUserEntity': 'TenantUserEntity.html',
-    'RevisionHeaderEntity': 'RevisionHeaderEntity.html',
 };
 
 let entityDiagScale = 1.0;

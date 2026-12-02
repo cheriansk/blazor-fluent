@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using System;
 using BlazorEnterprise.Shared.DataListTypes;
 using BlazorEnterprise.Core.Domain.Base;
@@ -38,7 +39,6 @@ public abstract class BaseCalendarEntity : ProjectScopedEntity, IEffectiveDatedE
 
     /// <summary>
     /// Optional foreign key pointing to the parent timeline row (when EntryType is Milestone).
-    /// Stores the RelId of the parent timeline to ensure lineage continuity across revisions.
     /// </summary>
     public Guid? ParentTimelineId { get; set; }
 

@@ -1,12 +1,12 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Base;
-using BlazorEnterprise.Core.Domain.Versioning;
 
 namespace BlazorEnterprise.Core.Domain.Resources;
 
 /// <summary>
-/// Daily resource allocation percentage belonging to a versioned allocation plan.
+/// Daily resource allocation percentage for a project resource.
 /// </summary>
-public class ResourceAllocationEntity : ProjectScopedEntity, IVersionedEntity, ISoftDeletableEntity
+public class ResourceAllocationEntity : ProjectScopedEntity, IUnversionedEntity, ISoftDeletableEntity
 {
     // Inherits ProjectId from ProjectScopedEntity
 
@@ -19,21 +19,6 @@ public class ResourceAllocationEntity : ProjectScopedEntity, IVersionedEntity, I
     /// </summary>
     public int AllocationPercentage { get; set; }
 
-    // --- IVersionedEntity ---
-    public Guid RevisionHeaderId { get; set; }
-    public Guid RelId { get; set; }
-    public int VerNum { get; set; }
-    public Guid ParentRowId { get; set; }
-
-    public void SetVersionNumber(int newVersion)
-    {
-        if (newVersion <= VerNum)
-        {
-            throw new InvalidOperationException($"New version ({newVersion}) must be greater than current version ({VerNum}).");
-        }
-        VerNum = newVersion;
-    }
-
     // --- ISoftDeletableEntity ---
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAtUtc { get; set; }
@@ -41,5 +26,4 @@ public class ResourceAllocationEntity : ProjectScopedEntity, IVersionedEntity, I
 
     // --- Navigation Properties ---
     public ProjectResourceEntity? ProjectResource { get; set; }
-    public RevisionHeaderEntity? RevisionHeader { get; set; }
 }

@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -13,7 +14,6 @@ namespace BlazorEnterprise.Persistence.Configurations
         tenancy, //Tenanacy level tables only
         app,//App level tables
         tasks, //Work item and task hierarchy tables
-        calendar, //Calendar entries and scheduling tables
-        versioning //Scenario revision headers and baseline lifecycle tables
+        calendar //Calendar entries and scheduling tables
     }
 }

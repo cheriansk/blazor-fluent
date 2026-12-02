@@ -1,14 +1,12 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Identity;
 using BlazorEnterprise.Core.Domain.Resources;
 using BlazorEnterprise.Core.Domain.Tasks;
 using BlazorEnterprise.Core.Domain.Tenancy;
-using BlazorEnterprise.Core.Domain.Versioning;
-using BlazorEnterprise.Core.Models;
 using BlazorEnterprise.Persistence.Context;
 using BlazorEnterprise.Persistence.Interceptors;
 using BlazorEnterprise.Persistence.Services;
-using BlazorEnterprise.Persistence.Services.RevisionProviders;
 using BlazorEnterprise.Shared.DataListTypes;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -37,7 +35,7 @@ public class ResourceManagementServiceTests : IDisposable
         _connection.Dispose();
     }
 
-    private (AppDbContext Context, ResourceManagementService ResourceService, RevisionService RevisionService) CreateHarness()
+    private (AppDbContext Context, ResourceManagementService ResourceService) CreateHarness()
     {
         var mockTenant = new Mock<ITenantContext>();
         mockTenant.Setup(t => t.TenantId).Returns(_tenantId);
@@ -65,22 +63,8 @@ public class ResourceManagementServiceTests : IDisposable
         dbFactoryMock.Setup(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new AppDbContext(options, mockTime.Object, mockTenant.Object, mockUser.Object));
 
-        var providers = new IRevisionRowProvider[]
-        {
-            new ResourceAllocationRevisionRowProvider(dbFactoryMock.Object)
-        };
-
-        var revisionService = new RevisionService(
-            dbFactoryMock.Object,
-            mockTenant.Object,
-            mockUser.Object,
-            mockTime.Object,
-            NullLogger<RevisionService>.Instance,
-            providers);
-
         var resourceService = new ResourceManagementService(
             dbFactoryMock.Object,
-            revisionService,
             mockTenant.Object,
             mockUser.Object,
             mockTime.Object,
@@ -88,7 +72,7 @@ public class ResourceManagementServiceTests : IDisposable
 
         var context = new AppDbContext(options, mockTime.Object, mockTenant.Object, mockUser.Object);
         context.Database.EnsureCreated();
-        return (context, resourceService, revisionService);
+        return (context, resourceService);
     }
 
     private (ProjectEntity Project, UserEntity User) SeedData(AppDbContext context)
@@ -144,7 +128,7 @@ public class ResourceManagementServiceTests : IDisposable
     [Fact]
     public async Task AddResourceAsync_ShouldAssignUserToProject()
     {
-        var (context, service, _) = CreateHarness();
+        var (context, service) = CreateHarness();
         var (_, user) = SeedData(context);
 
         var resource = await service.AddResourceAsync(_projectId, user.Id, ProjectResourceRoleEnum.Developer);
@@ -158,22 +142,20 @@ public class ResourceManagementServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AllocationPlan_Draft_SetCellAndSummary_ShouldComputeHoursAndCost()
+    public async Task AllocationPlan_SetCellAndSummary_ShouldComputeHoursAndCost()
     {
-        var (context, service, _) = CreateHarness();
+        var (context, service) = CreateHarness();
         var (project, user) = SeedData(context);
 
         var resource = await service.AddResourceAsync(_projectId, user.Id, ProjectResourceRoleEnum.Developer);
-        var plan = await service.GetOrCreateDraftAllocationPlanAsync(_projectId);
 
         var allocDate = project.StartDate.Date;
-        await service.SetResourceAllocationAsync(plan.Id, resource.Id, allocDate, 100);
-        await service.SetResourceRateAsync(plan.Id, resource.Id, 150m);
+        await service.SetResourceAllocationAsync(_projectId, resource.Id, allocDate, 100);
+        await service.SetResourceRateAsync(_projectId, resource.Id, 150m);
 
-        var summary = await service.GetResourcePlanSummaryAsync(_projectId, plan.Id);
+        var summary = await service.GetResourcePlanSummaryAsync(_projectId);
 
         summary.Should().NotBeNull();
-        summary.VerNum.Should().Be(1);
         summary.Resources.Should().HaveCount(1);
         summary.Resources[0].TotalAllocatedHours.Should().Be(8.0);
         summary.Resources[0].TotalCost.Should().Be(1200m); // 8 hrs * $150

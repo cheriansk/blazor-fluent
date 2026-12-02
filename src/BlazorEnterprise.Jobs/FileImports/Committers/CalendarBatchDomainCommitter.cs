@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using System.Globalization;
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Imports;
@@ -12,9 +13,9 @@ using Microsoft.Extensions.Logging;
 namespace BlazorEnterprise.Jobs.FileImports.Committers;
 
 /// <summary>
-/// Domain committer for CalendarEntity and CalendarEntity records.
+/// Domain committer for CalendarEntity records.
 /// Reconstructs the Timeline -> Milestone hierarchy from API-validated rows and delegates
-/// directly to ICalendarService and IRevisionService for draft creation and lineage persistence.
+/// directly to ICalendarService for persistence.
 /// </summary>
 public sealed class CalendarBatchDomainCommitter : IBatchDomainCommitter
 {
@@ -52,7 +53,6 @@ public sealed class CalendarBatchDomainCommitter : IBatchDomainCommitter
         await using var _dbContext = await _dbFactory.CreateDbContextAsync(ct);
 
         var isProgram = rows.Any(r => string.Equals(r.TargetEntityName, "CalendarEntity", StringComparison.OrdinalIgnoreCase));
-        var batchRevisionName = $"Batch Import - {file.OriginalFileName} ({DateTime.UtcNow:yyyy-MM-dd HH:mm})";
 
         if (isProgram)
         {
@@ -93,9 +93,6 @@ public sealed class CalendarBatchDomainCommitter : IBatchDomainCommitter
                 tenantId: file.TenantId,
                 programId: resolvedProgramId,
                 timelineRows: timelineRows,
-                revisionHeaderId: null,
-                isBatchDraft: true,
-                batchRevisionName: batchRevisionName,
                 ct: ct);
         }
         else
@@ -118,9 +115,6 @@ public sealed class CalendarBatchDomainCommitter : IBatchDomainCommitter
                 projectId: project.Id,
                 programId: project.ProgramId,
                 phases: phases,
-                revisionHeaderId: null,
-                isBatchDraft: true,
-                batchRevisionName: batchRevisionName,
                 ct: ct);
         }
     }
