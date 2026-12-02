@@ -1,4 +1,4 @@
-using BlazorEnterprise.Core.Domain.Versioning;
+// [NEED-HUMAN-REVIEW]
 using System.Security;
 using System.Text.Json;
 using BlazorEnterprise.Core.Contracts;
@@ -109,13 +109,15 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
                     $"Zero-Trust Security Violation: Entity '{entry.Entity.GetType().Name}' does not inherit from '{nameof(BaseEntity)}'.");
             }
 
-            // Zero-Trust Rule 2: Every entity MUST implement IVersionedEntity XOR IUnversionedEntity
+            // Zero-Trust Rule 2: Every entity MUST implement exactly one of IVersionedEntity, IVersionableEntity, or IUnversionedEntity
             var isVer = entry.Entity is IVersionedEntity;
+            var isVerable = entry.Entity is IVersionableEntity;
             var isUnver = entry.Entity is IUnversionedEntity;
-            if ((!isVer && !isUnver) || (isVer && isUnver))
+            var verCount = (isVer ? 1 : 0) + (isVerable ? 1 : 0) + (isUnver ? 1 : 0);
+            if (verCount != 1)
             {
                 throw new System.Security.SecurityException(
-                    $"Zero-Trust Security Violation: Entity '{entry.Entity.GetType().Name}' must implement either IVersionedEntity OR IUnversionedEntity (mutually exclusive).");
+                    $"Zero-Trust Security Violation: Entity '{entry.Entity.GetType().Name}' must implement exactly one of IVersionedEntity, IVersionableEntity, or IUnversionedEntity.");
             }
 
             // Zero-Trust Rule 3: Every entity MUST inherit TenantScopedEntity unless in AppDbContext.WhitelistedGlobalEntities
@@ -429,11 +431,7 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
                         }
                     }
 
-                    if (entry.Entity is IVersionedEntity ver && ver.VerNum <= 0)
-                    {
-                        ver.VerNum = 1;
-                    }
-                else if (entry.State == EntityState.Modified)
+                if (entry.State == EntityState.Modified)
                 {
                     auditableEntity.Updated = now;
                     auditableEntity.UpdatedBy = currentUserId;
@@ -469,98 +467,7 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
             }
             // ─────────────────────────────────────────────────────────────────────────
 
-            // ZERO-TRUST SCENARIO VERSIONING & RELID INTEGRITY GUARD
-            if (entry.Entity is IVersionedEntity versionedEntity)
-            {
-                if (entry.State == EntityState.Added)
-                {
-                    // Brand-new records receive RelId = Id if not set
-                    if (versionedEntity.RelId == Guid.Empty)
-                    {
-                        var idProp = entry.Property("Id");
-                        if (idProp?.CurrentValue is Guid entityId && entityId != Guid.Empty)
-                        {
-                            versionedEntity.RelId = entityId;
-                        }
-                        else
-                        {
-                            versionedEntity.RelId = Guid.CreateVersion7();
-                            if (idProp is not null)
-                            {
-                                idProp.CurrentValue = versionedEntity.RelId;
-                            }
-                        }
-                    }
-
-                    if (versionedEntity.VerNum <= 0)
-                    {
-                        versionedEntity.VerNum = 1;
-                    }
-                }
-                else if (entry.State == EntityState.Modified)
-                {
-                    var relIdProp = entry.Property(nameof(IVersionedEntity.RelId));
-                    if (relIdProp.IsModified && !Equals(relIdProp.OriginalValue, relIdProp.CurrentValue))
-                    {
-                        throw new System.Security.SecurityException(
-                            $"CRITICAL SECURITY ALERT: RelId on entity '{entry.Entity.GetType().Name}' is permanently immutable and cannot be altered!");
-                    }
-
-                    var verNumProp = entry.Property(nameof(IVersionedEntity.VerNum));
-                    if (verNumProp.IsModified && !Equals(verNumProp.OriginalValue, verNumProp.CurrentValue))
-                    {
-                        throw new System.Security.SecurityException(
-                            $"CRITICAL SECURITY ALERT: VerNum on entity '{entry.Entity.GetType().Name}' is permanently immutable after creation!");
-                    }
-
-                    var parentRowIdProp = entry.Property(nameof(IVersionedEntity.ParentRowId));
-                    if (parentRowIdProp.IsModified && !Equals(parentRowIdProp.OriginalValue, parentRowIdProp.CurrentValue))
-                    {
-                        throw new System.Security.SecurityException(
-                            $"CRITICAL SECURITY ALERT: ParentRowId on entity '{entry.Entity.GetType().Name}' is permanently immutable after creation!");
-                    }
-
-                    var revHeaderIdProp = entry.Property(nameof(IVersionedEntity.RevisionHeaderId));
-                    if (revHeaderIdProp.IsModified && !Equals(revHeaderIdProp.OriginalValue, revHeaderIdProp.CurrentValue))
-                    {
-                        throw new System.Security.SecurityException(
-                            $"CRITICAL SECURITY ALERT: RevisionHeaderId on entity '{entry.Entity.GetType().Name}' is permanently immutable after creation!");
-                    }
-                }
-            }
-
-            if (entry.Entity is RevisionHeaderEntity revHeader && entry.State == EntityState.Modified)
-            {
-                var verNumProp = entry.Property(nameof(RevisionHeaderEntity.VerNum));
-                if (verNumProp.IsModified && !Equals(verNumProp.OriginalValue, verNumProp.CurrentValue))
-                {
-                    throw new System.Security.SecurityException(
-                        $"CRITICAL SECURITY ALERT: VerNum on RevisionHeaderEntity is permanently immutable!");
-                }
-
-                var parentVerNumProp = entry.Property(nameof(RevisionHeaderEntity.ParentVerNum));
-                if (parentVerNumProp.IsModified && !Equals(parentVerNumProp.OriginalValue, parentVerNumProp.CurrentValue))
-                {
-                    throw new System.Security.SecurityException(
-                        $"CRITICAL SECURITY ALERT: ParentVerNum on RevisionHeaderEntity is permanently immutable!");
-                }
-
-                var parentHeaderIdProp = entry.Property(nameof(RevisionHeaderEntity.ParentRevisionHeaderId));
-                if (parentHeaderIdProp.IsModified && !Equals(parentHeaderIdProp.OriginalValue, parentHeaderIdProp.CurrentValue))
-                {
-                    throw new System.Security.SecurityException(
-                        $"CRITICAL SECURITY ALERT: ParentRevisionHeaderId on RevisionHeaderEntity is permanently immutable!");
-                }
-
-                var creatorEmailProp = entry.Property(nameof(RevisionHeaderEntity.CreatorEmail));
-                if (creatorEmailProp.IsModified && !Equals(creatorEmailProp.OriginalValue, creatorEmailProp.CurrentValue))
-                {
-                    throw new System.Security.SecurityException(
-                        $"CRITICAL SECURITY ALERT: CreatorEmail on RevisionHeaderEntity is permanently immutable!");
-                }
-            }
-
-                        // EFFECTIVE DATING VALIDATION
+            // EFFECTIVE DATING VALIDATION
             if (entry.Entity is IEffectiveDatedEntity effectiveDated)
             {
                 if (effectiveDated.EndDate.HasValue && effectiveDated.EndDate.Value.Date < effectiveDated.StartDate.Date)

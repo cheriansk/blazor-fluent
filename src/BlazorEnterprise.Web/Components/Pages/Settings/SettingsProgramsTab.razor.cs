@@ -930,7 +930,6 @@ public partial class SettingsProgramsTab : ComponentBase, IDisposable
                         tenantId: tenantGuid,
                         programId: targetProgramId,
                         timelineRows: state.TimelineRows,
-                        isBatchDraft: false,
                         ct: ct);
 
                     if (!saveScheduleResult.Succeeded)
@@ -1343,7 +1342,6 @@ public partial class SettingsProgramsTab : ComponentBase, IDisposable
                         projectId: targetProjectId,
                         programId: state.ProgramId,
                         phases: state.Phases,
-                        isBatchDraft: false,
                         ct: ct);
 
                     if (!saveScheduleResult.Succeeded)

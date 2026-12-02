@@ -1,4 +1,4 @@
-﻿using BlazorEnterprise.Core.Models;
+﻿// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Identity;
 using BlazorEnterprise.Core.Domain.Sprints;
@@ -7,7 +7,6 @@ using BlazorEnterprise.Core.Domain.Tenancy;
 using BlazorEnterprise.Persistence.Context;
 using BlazorEnterprise.Persistence.Interceptors;
 using BlazorEnterprise.Persistence.Services;
-using BlazorEnterprise.Persistence.Services.RevisionProviders;
 using BlazorEnterprise.Shared.DataListTypes;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
@@ -64,22 +63,8 @@ public class SprintPlanningServiceTests : IDisposable
         dbFactoryMock.Setup(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new AppDbContext(options, mockTime.Object, mockTenant.Object, mockUser.Object));
 
-        var providers = new IRevisionRowProvider[]
-        {
-            new SprintItemRevisionRowProvider(dbFactoryMock.Object)
-        };
-
-        var revisionService = new RevisionService(
-            dbFactoryMock.Object,
-            mockTenant.Object,
-            mockUser.Object,
-            mockTime.Object,
-            NullLogger<RevisionService>.Instance,
-            providers);
-
         var service = new SprintPlanningService(
             dbFactoryMock.Object,
-            revisionService,
             mockTenant.Object,
             mockUser.Object,
             mockTime.Object,

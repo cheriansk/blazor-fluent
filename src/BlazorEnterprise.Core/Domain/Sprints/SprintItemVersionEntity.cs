@@ -1,15 +1,14 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Base;
 using BlazorEnterprise.Core.Domain.Tasks;
-using BlazorEnterprise.Core.Domain.Versioning;
 using BlazorEnterprise.Shared.DataListTypes;
 
 namespace BlazorEnterprise.Core.Domain.Sprints;
 
 /// <summary>
-/// Versioned assignment of a task item to a sprint iteration, tracking movement and effort across sprint versions.
-/// Implements IVersionedEntity.
+/// Assignment of a task item to a sprint iteration, tracking movement and effort.
 /// </summary>
-public class SprintItemVersionEntity : ProjectScopedEntity, IVersionedEntity, ISoftDeletableEntity
+public class SprintItemVersionEntity : ProjectScopedEntity, IUnversionedEntity, ISoftDeletableEntity
 {
     // Inherits ProjectId from ProjectScopedEntity
 
@@ -27,21 +26,6 @@ public class SprintItemVersionEntity : ProjectScopedEntity, IVersionedEntity, IS
 
     public DateTime? EffectiveToDate { get; set; }
 
-    // --- ISprintVersionEntity / IVersionedEntity ---
-    public Guid RevisionHeaderId { get; set; }
-    public Guid RelId { get; set; }
-    public int VerNum { get; set; }
-    public Guid ParentRowId { get; set; }
-
-    public void SetVersionNumber(int newVersion)
-    {
-        if (newVersion <= VerNum)
-        {
-            throw new InvalidOperationException($"New version ({newVersion}) must be greater than current version ({VerNum}).");
-        }
-        VerNum = newVersion;
-    }
-
     // --- ISoftDeletableEntity ---
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAtUtc { get; set; }
@@ -50,5 +34,4 @@ public class SprintItemVersionEntity : ProjectScopedEntity, IVersionedEntity, IS
     // --- Navigation Properties ---
     public SprintEntity? Sprint { get; set; }
     public TaskEntity? Item { get; set; }
-    public RevisionHeaderEntity? RevisionHeader { get; set; }
 }

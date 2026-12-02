@@ -44,7 +44,7 @@ erDiagram
 <div class="card-title">Architectural Markers & Security Gates</div>
 <div class="entity-meta">
 </div>
-<div class="desc-box" style="margin-top: 14px;">Explicitly marks an entity as not subject to multi-draft scenario versioning. Mutually exclusive with . Every concrete entity in the system must implement either IVersionedEntity OR IUnversionedEntity.</div>
+<div class="desc-box" style="margin-top: 14px;">Explicitly marks an entity as not subject to multi-draft scenario versioning. Mutually exclusive with and . Every concrete entity in the system must implement either IUnversionedEntity, IVersionedEntity, or IVersionableEntity.</div>
 </div>
 <div class="card">
 <div class="card-title">Properties & Fields (0)</div>
@@ -83,6 +83,7 @@ const entityLookup = {
     'IImmutableEntity': 'IImmutableEntity.html',
     'IEffectiveDatedEntity': 'IEffectiveDatedEntity.html',
     'IVersionedEntity': 'IVersionedEntity.html',
+    'IVersionableEntity': 'IVersionableEntity.html',
     'IUnversionedEntity': 'IUnversionedEntity.html',
     'IMilestoneLinkedEntity': 'IMilestoneLinkedEntity.html',
     'IScheduledWorkEntity': 'IScheduledWorkEntity.html',
@@ -138,7 +139,6 @@ const entityLookup = {
     'ProjectUserRoleEntity': 'ProjectUserRoleEntity.html',
     'TenantEntity': 'TenantEntity.html',
     'TenantUserEntity': 'TenantUserEntity.html',
-    'RevisionHeaderEntity': 'RevisionHeaderEntity.html',
 };
 
 let entityDiagScale = 1.0;

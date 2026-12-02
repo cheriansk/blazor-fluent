@@ -1,4 +1,5 @@
-﻿using BlazorEnterprise.Shared.Attributes;
+﻿// [NEED-HUMAN-REVIEW]
+using BlazorEnterprise.Shared.Attributes;
 using System.ComponentModel.DataAnnotations;
 
 namespace BlazorEnterprise.Shared.DataListTypes;
@@ -48,9 +49,6 @@ public enum RelationEntityTypeEnum
 
     [Display(Name = "Calendar", Description = "Unified timeline/milestone calendar")]
     Calendar = 7,
-
-    [Display(Name = "RevisionHeader", Description = "Scenario baseline revision header")]
-    RevisionHeader = 8,
 
     [Display(Name = "KnowledgeArticle", Description = "Knowledge base article")]
     KnowledgeArticle = 9,

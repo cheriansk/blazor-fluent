@@ -1,3 +1,4 @@
+@* [NEED-HUMAN-REVIEW] *@
 @namespace BlazorEnterprise.Web.Components.Pages.Settings
 @using BlazorEnterprise.Shared.DataListTypes
 @using BlazorEnterprise.Shared.UI.Components
@@ -8,50 +9,30 @@
             <h3>Project Resource Rate Card</h3>
             <p class="tab-desc">Manage standard billing and costing hourly rates per project role and resource.</p>
         </div>
-
-        <div class="plan-selector-box">
-            <label>Plan Version:</label>
-            <select class="csk-select" value="@_selectedRevisionId" @onchange="OnRevisionSelected">
-                @foreach (var rev in _revisions)
-                {
-                    <option value="@rev.Id">v@rev.VerNum - @rev.Status (@rev.RevisionName)</option>
-                }
-            </select>
-        </div>
     </div>
 
-    @if (_isReadOnly)
-    {
-        <div class="csk-alert-info">
-            <CskIcon Icon="@CskIcons.Info" />
-            <span>The selected allocation plan version is read-only. Rate changes must be made against an open Draft plan.</span>
-        </div>
-    }
-    else
-    {
-        <!-- Bulk Rate Assignment Box -->
-        <div class="bulk-rate-card">
-            <span class="bulk-title">Bulk Rate Assignment</span>
-            <div class="bulk-form">
-                <div class="form-group">
-                    <label>Role:</label>
-                    <select class="csk-select" @bind="_bulkRole">
-                        @foreach (var role in DataListExtensions.GetDataListItems<ProjectResourceRoleEnum>())
-                        {
-                            <option value="@role.DisplayName">@role.DisplayName</option>
-                        }
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Hourly Rate ($):</label>
-                    <input type="number" step="0.50" min="0" class="csk-input" @bind="_bulkRate" />
-                </div>
-                <button type="button" class="csk-btn csk-btn-primary" @onclick="ApplyBulkRate">
-                    Apply to All in Role
-                </button>
+    <!-- Bulk Rate Assignment Box -->
+    <div class="bulk-rate-card">
+        <span class="bulk-title">Bulk Rate Assignment</span>
+        <div class="bulk-form">
+            <div class="form-group">
+                <label>Role:</label>
+                <select class="csk-select" @bind="_bulkRole">
+                    @foreach (var role in DataListExtensions.GetDataListItems<ProjectResourceRoleEnum>())
+                    {
+                        <option value="@role.DisplayName">@role.DisplayName</option>
+                    }
+                </select>
             </div>
+            <div class="form-group">
+                <label>Hourly Rate ($):</label>
+                <input type="number" step="0.50" min="0" class="csk-input" @bind="_bulkRate" />
+            </div>
+            <button type="button" class="csk-btn csk-btn-primary" @onclick="ApplyBulkRate">
+                Apply to All in Role
+            </button>
         </div>
-    }
+    </div>
 
     <!-- Rates Table -->
     <div class="rate-card-table-wrapper">
@@ -85,19 +66,12 @@
                             <td class="text-muted">@res.UserEmail</td>
                             <td><span class="role-badge">@res.Role</span></td>
                             <td>
-                                @if (_isReadOnly)
-                                {
-                                    <span>@((res.HourlyRate ?? 0).ToString("C2"))</span>
-                                }
-                                else
-                                {
-                                    <div class="rate-input-wrap">
-                                        <span>$</span>
-                                        <input type="number" step="0.50" min="0" class="csk-input-sm"
-                                               value="@(res.HourlyRate ?? 0)"
-                                               @onchange="(e) => UpdateHourlyRate(res.Id, e.Value?.ToString())" />
-                                    </div>
-                                }
+                                <div class="rate-input-wrap">
+                                    <span>$</span>
+                                    <input type="number" step="0.50" min="0" class="csk-input-sm"
+                                           value="@(res.HourlyRate ?? 0)"
+                                           @onchange="(e) => UpdateHourlyRate(res.Id, e.Value?.ToString())" />
+                                </div>
                             </td>
                             <td>@res.CurrencyCode</td>
                         </tr>

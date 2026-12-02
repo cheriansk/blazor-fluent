@@ -44,16 +44,11 @@ erDiagram
 <div class="card-title">Architectural Markers & Security Gates</div>
 <div class="entity-meta">
 </div>
-<div class="desc-box" style="margin-top: 14px;">Enforces revision and version tracking on database records. Version numbers are managed via RevisionHeaderEntity. RelId identifies the logical business entity across versions/drafts. ParentRowId provides soft lineage back to the source version row (Guid.Empty for root/new records). AuditableEntityInterceptor validates that RelId and VerNum are strictly immutable after creation.</div>
+<div class="desc-box" style="margin-top: 14px;">Empty marker interface for entities that are versioned without carrying full scenario-draft properties. Mutually exclusive with and .</div>
 </div>
 <div class="card">
-<div class="card-title">Properties & Fields (4)</div>
-<table><thead><tr><th>Property</th><th>Type</th><th>Nullable</th><th>Origin / Inheritance</th><th>Description</th></tr></thead><tbody>
-<tr><td class="prop-name">RevisionHeaderId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">RelId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">VerNum </td><td><span class="code-type">int</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-<tr><td class="prop-name">ParentRowId <span class="fk-pill">FK</span></td><td><span class="code-type">Guid</span></td><td>No</td><td><span class="badge badge-tenant" style="font-size:10px; background:#107c10;">Declared</span></td><td>-</td></tr>
-</tbody></table>
+<div class="card-title">Properties & Fields (0)</div>
+<p style="color:#605e5c;">No declared public properties (inherits all members from base class).</p>
 </div>
 <div class="card">
 <div class="card-title">Inbound References (Where this entity is referenced) (0)</div>
@@ -88,6 +83,7 @@ const entityLookup = {
     'IImmutableEntity': 'IImmutableEntity.html',
     'IEffectiveDatedEntity': 'IEffectiveDatedEntity.html',
     'IVersionedEntity': 'IVersionedEntity.html',
+    'IVersionableEntity': 'IVersionableEntity.html',
     'IUnversionedEntity': 'IUnversionedEntity.html',
     'IMilestoneLinkedEntity': 'IMilestoneLinkedEntity.html',
     'IScheduledWorkEntity': 'IScheduledWorkEntity.html',
@@ -143,7 +139,6 @@ const entityLookup = {
     'ProjectUserRoleEntity': 'ProjectUserRoleEntity.html',
     'TenantEntity': 'TenantEntity.html',
     'TenantUserEntity': 'TenantUserEntity.html',
-    'RevisionHeaderEntity': 'RevisionHeaderEntity.html',
 };
 
 let entityDiagScale = 1.0;

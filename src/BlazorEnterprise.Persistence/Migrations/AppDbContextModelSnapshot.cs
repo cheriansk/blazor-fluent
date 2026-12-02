@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261118202957_ScanFindingsEntity";
+    public override string LastMigrationId => "20261202181336_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -185,11 +185,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("ParentProgramCalendarId")
                     .HasColumnType("uuid");
 
-                b.Property<Guid>("ParentRowId")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid")
-                    .HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000000"));
-
                 b.Property<Guid?>("ParentTimelineId")
                     .HasColumnType("uuid");
 
@@ -197,12 +192,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<Guid?>("ProjectId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RelId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RevisionHeaderId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime>("StartDate")
@@ -229,9 +218,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)")
                     .HasColumnName("UpdatedBy");
 
-                b.Property<int>("VerNum")
-                    .HasColumnType("integer");
-
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -242,18 +228,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ParentTimelineId");
 
-                b.HasIndex("RelId")
-                    .HasDatabaseName("IX_Calendars_RelId");
-
-                b.HasIndex("RevisionHeaderId")
-                    .HasDatabaseName("IX_Calendars_RevisionHeaderId");
-
                 b.HasIndex("TenantId")
                     .HasDatabaseName("IX_Calendars_TenantId");
-
-                b.HasIndex("RevisionHeaderId", "RelId")
-                    .IsUnique()
-                    .HasDatabaseName("IX_Calendars_Revision_RelId");
 
                 b.HasIndex("TenantId", "ProgramId")
                     .HasDatabaseName("IX_Calendars_Tenant_Program");
@@ -2034,9 +2010,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Level")
                     .HasColumnType("integer");
 
-                b.Property<Guid>("ParentRowId")
-                    .HasColumnType("uuid");
-
                 b.Property<Guid?>("ProgramId")
                     .HasColumnType("uuid");
 
@@ -2044,12 +2017,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<Guid>("ProjectResourceId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RelId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RevisionHeaderId")
                     .HasColumnType("uuid");
 
                 b.Property<Guid>("TenantId")
@@ -2065,9 +2032,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)")
                     .HasColumnName("UpdatedBy");
 
-                b.Property<int>("VerNum")
-                    .HasColumnType("integer");
-
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -2078,11 +2042,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TenantId");
 
-                b.HasIndex("ProjectResourceId", "RevisionHeaderId")
-                    .HasDatabaseName("IX_ResourceAllocations_Resource_Plan");
+                b.HasIndex("ProjectId", "AllocationDate")
+                    .HasDatabaseName("IX_ResourceAllocations_Project_Date");
 
-                b.HasIndex("RevisionHeaderId", "AllocationDate")
-                    .HasDatabaseName("IX_ResourceAllocations_Plan_Date");
+                b.HasIndex("ProjectResourceId", "AllocationDate")
+                    .HasDatabaseName("IX_ResourceAllocations_Resource_Date");
 
                 b.ToTable("ResourceAllocations", "tasks");
             });
@@ -2130,9 +2094,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Level")
                     .HasColumnType("integer");
 
-                b.Property<Guid>("ParentRowId")
-                    .HasColumnType("uuid");
-
                 b.Property<Guid?>("ProgramId")
                     .HasColumnType("uuid");
 
@@ -2140,12 +2101,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<Guid>("ProjectResourceId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RelId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RevisionHeaderId")
                     .HasColumnType("uuid");
 
                 b.Property<Guid>("TenantId")
@@ -2161,9 +2116,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)")
                     .HasColumnName("UpdatedBy");
 
-                b.Property<int>("VerNum")
-                    .HasColumnType("integer");
-
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -2176,8 +2128,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("TenantId");
 
-                b.HasIndex("RevisionHeaderId", "ProjectResourceId")
-                    .HasDatabaseName("IX_ResourceRates_Plan_Resource");
+                b.HasIndex("ProjectId", "ProjectResourceId")
+                    .HasDatabaseName("IX_ResourceRates_Project_Resource");
 
                 b.ToTable("ResourceRates", "tasks");
             });
@@ -2387,19 +2339,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Level")
                     .HasColumnType("integer");
 
-                b.Property<Guid>("ParentRowId")
-                    .HasColumnType("uuid");
-
                 b.Property<Guid?>("ProgramId")
                     .HasColumnType("uuid");
 
                 b.Property<Guid?>("ProjectId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RelId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("RevisionHeaderId")
                     .HasColumnType("uuid");
 
                 b.Property<Guid?>("SprintId")
@@ -2421,9 +2364,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)")
                     .HasColumnName("UpdatedBy");
 
-                b.Property<int>("VerNum")
-                    .HasColumnType("integer");
-
                 b.Property<uint>("Version")
                     .IsConcurrencyToken()
                     .ValueGeneratedOnAddOrUpdate()
@@ -2431,8 +2371,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("xmin");
 
                 b.HasKey("Id");
-
-                b.HasIndex("RevisionHeaderId");
 
                 b.HasIndex("SprintId");
 
@@ -3999,6 +3937,84 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("programs", "tenancy");
             });
 
+        modelBuilder.Entity("BlazorEnterprise.Core.Domain.Tenancy.ProgramTeamEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("Created");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("CreatedBy");
+
+                b.Property<DateTime?>("DeletedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("IsDisabled")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("Level")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)");
+
+                b.Property<string>("OwnerNames")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid>("ProgramId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnOrder(0);
+
+                b.Property<DateTime>("Updated")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("Updated");
+
+                b.Property<string>("UpdatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("UpdatedBy");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TenantId");
+
+                b.HasIndex("TenantId", "ProgramId", "Name")
+                    .IsUnique()
+                    .HasFilter("\"IsDeleted\" = false");
+
+                b.ToTable("ProgramTeams", "app");
+            });
+
         modelBuilder.Entity("BlazorEnterprise.Core.Domain.Tenancy.ProgramUserRoleEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -4449,158 +4465,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("tenant_users", "tenancy");
             });
 
-        modelBuilder.Entity("BlazorEnterprise.Core.Domain.Versioning.RevisionHeaderEntity", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<DateTime?>("ActivatedAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("ActivatedBy")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<DateTime?>("ApprovedAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("ApprovedBy")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<string>("AssignedToEmails")
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)");
-
-                b.Property<string>("CancellationReason")
-                    .HasMaxLength(2000)
-                    .HasColumnType("character varying(2000)");
-
-                b.Property<DateTime?>("CancelledAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTime>("Created")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("Created");
-
-                b.Property<string>("CreatedBy")
-                    .IsRequired()
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("CreatedBy");
-
-                b.Property<string>("CreatorEmail")
-                    .IsRequired()
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<DateTime?>("DeletedAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("DeletedBy")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<int>("FeatureType")
-                    .HasColumnType("integer");
-
-                b.Property<bool>("IsDeleted")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
-                    .HasDefaultValue(false);
-
-                b.Property<int>("Level")
-                    .HasColumnType("integer");
-
-                b.Property<Guid>("ParentRevisionHeaderId")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid")
-                    .HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000000"));
-
-                b.Property<int>("ParentVerNum")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("integer")
-                    .HasDefaultValue(-1);
-
-                b.Property<Guid?>("ProgramId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid?>("ProjectId")
-                    .HasColumnType("uuid");
-
-                b.Property<string>("ReviewComments")
-                    .HasMaxLength(4000)
-                    .HasColumnType("character varying(4000)");
-
-                b.Property<string>("ReviewerEmails")
-                    .HasMaxLength(1000)
-                    .HasColumnType("character varying(1000)");
-
-                b.Property<string>("RevisionName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)");
-
-                b.Property<int>("ScopeLevel")
-                    .HasColumnType("integer");
-
-                b.Property<int>("Status")
-                    .HasColumnType("integer");
-
-                b.Property<DateTime?>("SubmittedForReviewAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<DateTime?>("SupersededAtUtc")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<Guid>("TenantId")
-                    .HasColumnType("uuid")
-                    .HasColumnOrder(0);
-
-                b.Property<DateTime>("Updated")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("Updated");
-
-                b.Property<string>("UpdatedBy")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("UpdatedBy");
-
-                b.Property<int>("VerNum")
-                    .HasColumnType("integer");
-
-                b.Property<uint>("Version")
-                    .IsConcurrencyToken()
-                    .ValueGeneratedOnAddOrUpdate()
-                    .HasColumnType("xid")
-                    .HasColumnName("xmin");
-
-                b.HasKey("Id");
-
-                b.HasIndex("ParentRevisionHeaderId")
-                    .HasDatabaseName("IX_RevisionHeaders_ParentRevisionHeaderId");
-
-                b.HasIndex("TenantId");
-
-                b.HasIndex("TenantId", "Status")
-                    .HasDatabaseName("IX_RevisionHeaders_Tenant_Status");
-
-                b.HasIndex("TenantId", "ScopeLevel", "FeatureType", "ProgramId", "ProjectId")
-                    .IsUnique()
-                    .HasDatabaseName("IX_RevisionHeaders_Scenario_SingleActive")
-                    .HasFilter("\"Status\" = 4 AND \"IsDeleted\" = false");
-
-                b.HasIndex("TenantId", "ScopeLevel", "FeatureType", "ProgramId", "ProjectId", "VerNum")
-                    .IsUnique()
-                    .HasDatabaseName("IX_RevisionHeaders_Scenario_VerNum_Unique");
-
-                b.ToTable("RevisionHeaders", "versioning", t =>
-                    {
-                        t.HasCheckConstraint("CK_RevisionHeaders_Lineage_Integrity", "\"VerNum\" >= 1 AND (\"ParentVerNum\" = -1 OR (\"ParentVerNum\" >= 1 AND \"ParentVerNum\" < \"VerNum\"))");
-                    });
-            });
-
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
             {
                 var id = b.Property<int>("Id")
@@ -4688,15 +4552,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ParentTimelineId")
                     .OnDelete(DeleteBehavior.Cascade);
 
-                b.HasOne("BlazorEnterprise.Core.Domain.Versioning.RevisionHeaderEntity", "RevisionHeader")
-                    .WithMany()
-                    .HasForeignKey("RevisionHeaderId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
                 b.Navigation("ParentTimeline");
-
-                b.Navigation("RevisionHeader");
             });
 
         modelBuilder.Entity("BlazorEnterprise.Core.Domain.Calendar.UserCalendarEntity", b =>
@@ -4814,15 +4670,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.HasOne("BlazorEnterprise.Core.Domain.Versioning.RevisionHeaderEntity", "RevisionHeader")
-                    .WithMany()
-                    .HasForeignKey("RevisionHeaderId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
                 b.Navigation("ProjectResource");
-
-                b.Navigation("RevisionHeader");
             });
 
         modelBuilder.Entity("BlazorEnterprise.Core.Domain.Resources.ResourceRateEntity", b =>
@@ -4833,15 +4681,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.HasOne("BlazorEnterprise.Core.Domain.Versioning.RevisionHeaderEntity", "RevisionHeader")
-                    .WithMany()
-                    .HasForeignKey("RevisionHeaderId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
                 b.Navigation("ProjectResource");
-
-                b.Navigation("RevisionHeader");
             });
 
         modelBuilder.Entity("BlazorEnterprise.Core.Domain.Sprints.SprintAuditLogEntity", b =>
@@ -4873,20 +4713,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.HasOne("BlazorEnterprise.Core.Domain.Versioning.RevisionHeaderEntity", "RevisionHeader")
-                    .WithMany()
-                    .HasForeignKey("RevisionHeaderId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
-
                 b.HasOne("BlazorEnterprise.Core.Domain.Sprints.SprintEntity", "Sprint")
                     .WithMany("Items")
                     .HasForeignKey("SprintId")
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.Navigation("Item");
-
-                b.Navigation("RevisionHeader");
 
                 b.Navigation("Sprint");
             });

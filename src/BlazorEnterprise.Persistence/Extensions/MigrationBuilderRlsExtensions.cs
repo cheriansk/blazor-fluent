@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace BlazorEnterprise.Persistence.Extensions;
@@ -97,7 +98,6 @@ END $$;");
         migrationBuilder.EnableTenantRowLevelSecurity("calendar", "ProgramCalendars");
         migrationBuilder.EnableTenantRowLevelSecurity("calendar", "ProjectCalendars");
         migrationBuilder.EnableTenantRowLevelSecurity("calendar", "UserCalendars");
-        migrationBuilder.EnableTenantRowLevelSecurity("versioning", "RevisionHeaders");
 
         return migrationBuilder;
     }
@@ -131,7 +131,6 @@ END $$;");
         migrationBuilder.DisableTenantRowLevelSecurity("calendar", "ProgramCalendars");
         migrationBuilder.DisableTenantRowLevelSecurity("calendar", "ProjectCalendars");
         migrationBuilder.DisableTenantRowLevelSecurity("calendar", "UserCalendars");
-        migrationBuilder.DisableTenantRowLevelSecurity("versioning", "RevisionHeaders");
 
         return migrationBuilder;
     }
@@ -157,17 +156,17 @@ BEGIN
     END IF;
 
     -- Grant schema usage
-    GRANT USAGE ON SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar, versioning TO {appRole};
+    GRANT USAGE ON SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar TO {appRole};
 
     -- Grant CRUD on existing tables
-    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar, versioning TO {appRole};
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar TO {appRole};
 
     -- Grant sequence usage
-    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar, versioning TO {appRole};
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar TO {appRole};
 
     -- Ensure future tables and sequences inherit permissions
-    ALTER DEFAULT PRIVILEGES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar, versioning GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {appRole};
-    ALTER DEFAULT PRIVILEGES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar, versioning GRANT USAGE, SELECT ON SEQUENCES TO {appRole};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {appRole};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public, app, tenancy, identity, imports, staging, tasks, calendar GRANT USAGE, SELECT ON SEQUENCES TO {appRole};
 END $$;");
 
         return migrationBuilder;
