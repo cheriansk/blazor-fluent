@@ -10,7 +10,7 @@ namespace BlazorEnterprise.Core.Domain.Calendar;
 /// Unified timeline and milestone calendar entity across Program and Project levels.
 /// Associated with Program or Project via Hierarchy Scoping (<c>ProgramRelationEntity</c> / <c>ProjectRelationEntity</c>).
 /// </summary>
-public class CalendarEntity : BaseCalendarEntity, IUnversionedEntity
+public class CalendarEntity : BaseCalendarEntity, IVersionedEntity
 {
     /// <summary>
     /// Optional identifier linking project-level milestone gates to parent program timeline entries.

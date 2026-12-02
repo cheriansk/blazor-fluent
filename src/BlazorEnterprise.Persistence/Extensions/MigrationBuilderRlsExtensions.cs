@@ -98,6 +98,8 @@ END $$;");
         migrationBuilder.EnableTenantRowLevelSecurity("calendar", "ProgramCalendars");
         migrationBuilder.EnableTenantRowLevelSecurity("calendar", "ProjectCalendars");
         migrationBuilder.EnableTenantRowLevelSecurity("calendar", "UserCalendars");
+        migrationBuilder.EnableTenantRowLevelSecurity("app", "VersionedHeaders");
+        migrationBuilder.EnableTenantRowLevelSecurity("app", "VersionedRows");
 
         return migrationBuilder;
     }
@@ -131,6 +133,8 @@ END $$;");
         migrationBuilder.DisableTenantRowLevelSecurity("calendar", "ProgramCalendars");
         migrationBuilder.DisableTenantRowLevelSecurity("calendar", "ProjectCalendars");
         migrationBuilder.DisableTenantRowLevelSecurity("calendar", "UserCalendars");
+        migrationBuilder.DisableTenantRowLevelSecurity("app", "VersionedHeaders");
+        migrationBuilder.DisableTenantRowLevelSecurity("app", "VersionedRows");
 
         return migrationBuilder;
     }

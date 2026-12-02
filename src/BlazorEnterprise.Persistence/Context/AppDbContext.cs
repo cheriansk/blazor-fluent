@@ -1,4 +1,5 @@
 ﻿// [NEED-HUMAN-REVIEW]
+using BlazorEnterprise.Core.Domain.Versioning;
 using BlazorEnterprise.Core.Domain.Resources;
 using BlazorEnterprise.Core.Domain.Sprints;
 using System.Reflection;
@@ -175,6 +176,8 @@ public class AppDbContext : DbContext, IDataProtectionKeyContext
 
     public DbSet<WorkDependencyEntity> WorkDependencies => Set<WorkDependencyEntity>();
                         public DbSet<CalendarEntity> Calendars => Set<CalendarEntity>();
+    public DbSet<VersionedHeaderEntity> VersionedHeaders => Set<VersionedHeaderEntity>();
+    public DbSet<VersionedRowEntity> VersionedRows => Set<VersionedRowEntity>();
 
     
 

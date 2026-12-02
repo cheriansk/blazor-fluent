@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202181336_InitialCreate";
+    public override string LastMigrationId => "20261202212248_NewVersionFW";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -4463,6 +4463,221 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"IsDeleted\" = false");
 
                 b.ToTable("tenant_users", "tenancy");
+            });
+
+        modelBuilder.Entity("BlazorEnterprise.Core.Domain.Versioning.VersionedHeaderEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("Created");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("CreatedBy");
+
+                b.Property<DateTime?>("DeletedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<int>("FeatureType")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("FinalizedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("FinalizedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("Level")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("OwnerUserId")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<Guid?>("ProgramId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ProjectId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("RetentionUntilUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("ScopeLevel")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Source")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("SourceImportFileId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("SourceStagedImportId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnOrder(0);
+
+                b.Property<DateTime>("Updated")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("Updated");
+
+                b.Property<string>("UpdatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("UpdatedBy");
+
+                b.Property<int>("VerNum")
+                    .HasColumnType("integer");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RetentionUntilUtc")
+                    .HasDatabaseName("IX_VersionedHeaders_RetentionUntilUtc");
+
+                b.HasIndex("TenantId");
+
+                b.HasIndex("TenantId", "FeatureType", "ProgramId", "ProjectId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_VersionedHeaders_OneOpenDraftPerScope")
+                    .HasFilter("\"Status\" = 1 AND \"IsDeleted\" = false");
+
+                b.ToTable("VersionedHeaders", "app");
+            });
+
+        modelBuilder.Entity("BlazorEnterprise.Core.Domain.Versioning.VersionedRowEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("BaseSnapshotJson")
+                    .HasColumnType("jsonb");
+
+                b.Property<int>("ChangeType")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("Created")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("Created");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("CreatedBy");
+
+                b.Property<DateTime?>("DeletedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DeletedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<Guid?>("DomainRowId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("EntityType")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<string>("FieldDecisionsJson")
+                    .HasColumnType("jsonb");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("boolean");
+
+                b.Property<int>("Level")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("ParentRowId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ParentVersionedRowId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("PayloadJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<Guid?>("ProgramId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ProjectId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("RelId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnOrder(0);
+
+                b.Property<DateTime>("Updated")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("Updated");
+
+                b.Property<string>("UpdatedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("UpdatedBy");
+
+                b.Property<int>("VerNum")
+                    .HasColumnType("integer");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<Guid>("VersionedHeaderId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RelId")
+                    .HasDatabaseName("IX_VersionedRows_RelId");
+
+                b.HasIndex("TenantId");
+
+                b.HasIndex("VersionedHeaderId")
+                    .HasDatabaseName("IX_VersionedRows_VersionedHeaderId");
+
+                b.HasIndex("VersionedHeaderId", "DomainRowId")
+                    .HasDatabaseName("IX_VersionedRows_Header_DomainRow");
+
+                b.ToTable("VersionedRows", "app");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>

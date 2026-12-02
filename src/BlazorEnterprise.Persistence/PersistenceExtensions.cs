@@ -209,8 +209,12 @@ public static class PersistenceExtensions
         services.AddScoped<IWorkItemRollupProvider, BlazorEnterprise.Persistence.Services.Providers.IssueRollupProvider>();
         services.AddScoped<IWorkItemRollupProvider, BlazorEnterprise.Persistence.Services.Providers.BlockerRollupProvider>();
 
-        // 24. Unified Enterprise Calendar Service
+        // 24. Unified Enterprise Calendar Service & Draft-Area Versioning Engine
         services.TryAddScoped<ICalendarService, CalendarService>();
+        services.AddSingleton<BlazorEnterprise.Core.Contracts.Versioning.IMergeProfileProvider, BlazorEnterprise.Persistence.Services.Versioning.JsonMergeProfileProvider>();
+        services.AddScoped(typeof(BlazorEnterprise.Core.Contracts.Versioning.IEntityMatcher<>), typeof(BlazorEnterprise.Persistence.Services.Versioning.DefaultJsonEntityMatcher<>));
+        services.AddScoped(typeof(BlazorEnterprise.Core.Contracts.Versioning.IEntityCopier<>), typeof(BlazorEnterprise.Persistence.Services.Versioning.DefaultJsonEntityCopier<>));
+        services.TryAddScoped<BlazorEnterprise.Core.Contracts.Versioning.IVersioningService, BlazorEnterprise.Persistence.Services.Versioning.VersioningService>();
         services.AddScoped<BlazorEnterprise.Core.Contracts.IResourceManagementService, BlazorEnterprise.Persistence.Services.ResourceManagementService>();
         services.AddScoped<BlazorEnterprise.Core.Contracts.ISprintPlanningService, BlazorEnterprise.Persistence.Services.SprintPlanningService>();
 
