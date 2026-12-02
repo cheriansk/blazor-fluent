@@ -1,0 +1,15 @@
+{
+  "_needHumanReview": true,
+  "CalendarEntity": {
+    "matchKeys": ["Title", "EntryType"],
+    "compareAndOverwrite": ["Title", "StartDate", "EndDate", "Status", "OwnerEmails"]
+  },
+  "ResourceAllocationEntity": {
+    "matchKeys": ["ProjectResourceId", "AllocationDate"],
+    "compareAndOverwrite": ["AllocationPercentage"]
+  },
+  "ResourceRateEntity": {
+    "matchKeys": ["ProjectResourceId"],
+    "compareAndOverwrite": ["HourlyRate", "CurrencyCode", "EffectiveFromDate", "EffectiveToDate"]
+  }
+}

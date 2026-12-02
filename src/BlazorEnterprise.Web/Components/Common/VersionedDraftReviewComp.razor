@@ -1,0 +1,123 @@
+@* [NEED-HUMAN-REVIEW] *@
+@namespace BlazorEnterprise.Web.Components.Common
+@using BlazorEnterprise.Core.Contracts.Versioning
+@using BlazorEnterprise.Shared.DataListTypes
+@using BlazorEnterprise.Shared.UI.Components
+
+@if (!string.IsNullOrWhiteSpace(_errorMessage))
+{
+    <CskMessageBar Intent="MessageBarIntent.Error">
+        @_errorMessage
+    </CskMessageBar>
+}
+
+@if (_openDraft == null)
+{
+    <div class="draft-create-bar">
+        <CskTextInput @bind-Value="_newDraftName" Placeholder="Optional draft name (e.g., Q3 Rebaseline)" />
+        <CskButton Variant="CskButtonVariant.Tonal" Disabled="@_isBusy" OnClick="CreateUserDraftAsync">
+            Create Draft
+        </CskButton>
+    </div>
+}
+else
+{
+    <CskCard Title="@($"Open Draft v{_openDraft.VerNum}: {_openDraft.Name}")">
+        <div class="draft-review-summary">
+            <CskBadge Text="@($"Added: {_openDraft.AddedCount}")" />
+            <CskBadge Text="@($"Modified: {_openDraft.ModifiedCount}")" />
+            <CskBadge Text="@($"Unchanged: {_openDraft.UnchangedCount}")" />
+            <CskBadge Text="@($"Missing: {_openDraft.MissingCount}")" />
+        </div>
+
+        <div class="draft-review-actions">
+            @if (_openDraft.Source == VersionedSourceEnum.UserEdit)
+            {
+                <CskButton Variant="CskButtonVariant.Tonal" Disabled="@_isBusy" OnClick="SaveDraftEditsAsync">
+                    Save Draft Edits
+                </CskButton>
+            }
+            <CskButton Variant="CskButtonVariant.Filled" Disabled="@_isBusy" OnClick="FinalizeOverwriteAllAsync">
+                Activate (Overwrite All)
+            </CskButton>
+            <CskButton Variant="CskButtonVariant.Tonal" Disabled="@_isBusy" OnClick="FinalizeMergeOneByOneAsync">
+                Activate (Merge 1-by-1)
+            </CskButton>
+            <CskButton Variant="CskButtonVariant.Outlined" Disabled="@_isBusy" OnClick="DiscardAsync">
+                Discard Draft
+            </CskButton>
+        </div>
+
+        @if (_openDraft.Source == VersionedSourceEnum.UserEdit && _editableRows.Count > 0)
+        {
+            <div class="draft-edit-grid">
+                <table class="draft-diff-table">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Start Date</th>
+                            <th>End Date</th>
+                            <th>Status</th>
+                            <th>Owner Emails</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in _editableRows)
+                        {
+                            <tr @key="item.RowId">
+                                <td><CskTextInput @bind-Value="item.Title" /></td>
+                                <td><CskTextInput @bind-Value="item.StartDateText" Placeholder="yyyy-MM-dd" /></td>
+                                <td><CskTextInput @bind-Value="item.EndDateText" Placeholder="yyyy-MM-dd" /></td>
+                                <td><CskTextInput @bind-Value="item.Status" /></td>
+                                <td><CskTextInput @bind-Value="item.OwnerEmails" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (_rowDiffs.Count > 0)
+        {
+            <div class="draft-review-rows">
+                @foreach (var row in _rowDiffs.Where(r => r.ChangeType != VersionedRowChangeTypeEnum.Unchanged))
+                {
+                    <div class="draft-row-card" @key="row.RowId">
+                        <div class="draft-row-header">
+                            <strong>@row.DisplayLabel</strong>
+                            <CskBadge Text="@row.ChangeType.GetDisplayName()" />
+                        </div>
+
+                        @if (row.FieldDiffs.Count > 0)
+                        {
+                            <table class="draft-diff-table">
+                                <thead>
+                                    <tr>
+                                        <th>Apply</th>
+                                        <th>Field</th>
+                                        <th>Current Live Value</th>
+                                        <th>Proposed Draft Value</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var diff in row.FieldDiffs)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <CskCheckbox Value="@diff.IsApproved"
+                                                             ValueChanged="@(val => ToggleFieldDecisionAsync(row, diff, val))" />
+                                            </td>
+                                            <td>@diff.FieldName</td>
+                                            <td>@(diff.LiveValue ?? "—")</td>
+                                            <td>@(diff.DraftValue ?? "—")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </CskCard>
+}

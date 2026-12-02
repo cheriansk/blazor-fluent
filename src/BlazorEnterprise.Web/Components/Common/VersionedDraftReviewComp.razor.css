@@ -1,0 +1,59 @@
+/* [NEED-HUMAN-REVIEW] */
+.draft-create-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.draft-edit-grid {
+    margin-bottom: 1rem;
+    overflow-x: auto;
+}
+
+.draft-review-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.draft-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.draft-review-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.draft-row-card {
+    border: 1px solid var(--md-sys-color-outline-variant, #e0e0e0);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+}
+
+.draft-row-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.draft-diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.draft-diff-table th,
+.draft-diff-table td {
+    text-align: left;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant, #e0e0e0);
+}

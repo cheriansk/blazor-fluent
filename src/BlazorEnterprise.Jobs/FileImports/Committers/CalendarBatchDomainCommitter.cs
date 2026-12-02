@@ -1,12 +1,16 @@
 // [NEED-HUMAN-REVIEW]
 using System.Globalization;
+using System.Text.Json;
 using BlazorEnterprise.Core.Contracts;
+using BlazorEnterprise.Core.Contracts.Versioning;
+using BlazorEnterprise.Core.Domain.Calendar;
 using BlazorEnterprise.Core.Domain.Imports;
 using BlazorEnterprise.Core.Dtos;
 using BlazorEnterprise.Core.Events.Imports;
 using BlazorEnterprise.Persistence.Context;
 using BlazorEnterprise.Shared.Common;
 using BlazorEnterprise.Shared.Contracts.Engine.Transforms;
+using BlazorEnterprise.Shared.DataListTypes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -14,21 +18,21 @@ namespace BlazorEnterprise.Jobs.FileImports.Committers;
 
 /// <summary>
 /// Domain committer for CalendarEntity records.
-/// Reconstructs the Timeline -> Milestone hierarchy from API-validated rows and delegates
-/// directly to ICalendarService for persistence.
+/// Emits validated calendar rows into <see cref="IVersioningService"/> as an Open FileImport draft
+/// so the importing user can review Added/Modified/Missing rows and finalize via Overwrite All or Merge 1-by-1.
 /// </summary>
 public sealed class CalendarBatchDomainCommitter : IBatchDomainCommitter
 {
-    private readonly ICalendarService _calendarService;
+    private readonly IVersioningService _versioningService;
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly ILogger<CalendarBatchDomainCommitter> _logger;
 
     public CalendarBatchDomainCommitter(
-        ICalendarService calendarService,
+        IVersioningService versioningService,
         IDbContextFactory<AppDbContext> dbFactory,
         ILogger<CalendarBatchDomainCommitter> logger)
     {
-        _calendarService = calendarService;
+        _versioningService = versioningService;
         _dbFactory = dbFactory;
         _logger = logger;
     }
@@ -86,14 +90,25 @@ public sealed class CalendarBatchDomainCommitter : IBatchDomainCommitter
                 return Result<int>.Failure("Unable to resolve target Program for ProgramCalendar batch. Specify ProgramCode or ensure the active Project is linked to a Program.");
             }
 
-            // Reconstruct ProgramTimelineRowDto list
+            // Reconstruct ProgramTimelineRowDto list and emit as an Open FileImport draft
             var timelineRows = BuildProgramTimelineRows(rows);
+            var draftInputs = BuildDraftInputsFromProgramTimelines(timelineRows);
 
-            return await _calendarService.SaveProgramCalendarScheduleAsync(
+            var draftResult = await _versioningService.CreateDraftAsync(
                 tenantId: file.TenantId,
+                featureType: VersionedFeatureTypeEnum.ProgramCalendar,
+                scopeLevel: TaskLevelEnum.Program,
+                source: VersionedSourceEnum.FileImport,
+                name: null,
+                rows: draftInputs,
                 programId: resolvedProgramId,
-                timelineRows: timelineRows,
+                projectId: null,
+                sourceImportFileId: file.Id,
                 ct: ct);
+
+            return draftResult.Succeeded
+                ? Result<int>.Success(draftInputs.Count)
+                : Result<int>.Failure(draftResult.Errors);
         }
         else
         {
@@ -109,14 +124,112 @@ public sealed class CalendarBatchDomainCommitter : IBatchDomainCommitter
             }
 
             var phases = BuildProjectPhases(rows);
+            var draftInputs = BuildDraftInputsFromProjectPhases(phases);
 
-            return await _calendarService.SaveProjectCalendarScheduleAsync(
+            var draftResult = await _versioningService.CreateDraftAsync(
                 tenantId: file.TenantId,
-                projectId: project.Id,
+                featureType: VersionedFeatureTypeEnum.ProjectCalendar,
+                scopeLevel: TaskLevelEnum.Project,
+                source: VersionedSourceEnum.FileImport,
+                name: null,
+                rows: draftInputs,
                 programId: project.ProgramId,
-                phases: phases,
+                projectId: project.Id,
+                sourceImportFileId: file.Id,
                 ct: ct);
+
+            return draftResult.Succeeded
+                ? Result<int>.Success(draftInputs.Count)
+                : Result<int>.Failure(draftResult.Errors);
         }
+    }
+
+    private static List<DraftRowInputDto> BuildDraftInputsFromProgramTimelines(IReadOnlyList<ProgramTimelineRowDto> timelines)
+    {
+        var inputs = new List<DraftRowInputDto>();
+        foreach (var t in timelines)
+        {
+            var timelineRowId = t.Id == Guid.Empty ? Guid.CreateVersion7() : t.Id;
+            inputs.Add(new DraftRowInputDto
+            {
+                RowId = timelineRowId,
+                EntityType = nameof(CalendarEntity),
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    t.Title,
+                    StartDate = t.StartDate?.ToString("O"),
+                    EndDate = t.EndDate?.ToString("O"),
+                    EntryType = CalendarEntryTypeEnum.Timeline.ToString(),
+                    t.Status,
+                    t.Comments
+                })
+            });
+
+            foreach (var m in t.Milestones ?? [])
+            {
+                inputs.Add(new DraftRowInputDto
+                {
+                    RowId = m.Id == Guid.Empty ? Guid.CreateVersion7() : m.Id,
+                    ParentDraftRowId = timelineRowId,
+                    EntityType = nameof(CalendarEntity),
+                    PayloadJson = JsonSerializer.Serialize(new
+                    {
+                        m.Title,
+                        StartDate = (m.StartDate ?? t.StartDate)?.ToString("O"),
+                        EndDate = (m.EndDate ?? t.EndDate)?.ToString("O"),
+                        EntryType = CalendarEntryTypeEnum.Milestone.ToString(),
+                        m.Status,
+                        m.OwnerEmails,
+                        m.Comments
+                    })
+                });
+            }
+        }
+        return inputs;
+    }
+
+    private static List<DraftRowInputDto> BuildDraftInputsFromProjectPhases(IReadOnlyList<ProjectPhaseDto> phases)
+    {
+        var inputs = new List<DraftRowInputDto>();
+        foreach (var p in phases)
+        {
+            var phaseRowId = p.Id == Guid.Empty ? Guid.CreateVersion7() : p.Id;
+            inputs.Add(new DraftRowInputDto
+            {
+                RowId = phaseRowId,
+                EntityType = nameof(CalendarEntity),
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    p.Title,
+                    StartDate = p.StartDate?.ToString("O"),
+                    EndDate = p.EndDate?.ToString("O"),
+                    EntryType = CalendarEntryTypeEnum.Timeline.ToString(),
+                    p.Status,
+                    p.Comments
+                })
+            });
+
+            foreach (var m in p.Milestones ?? [])
+            {
+                inputs.Add(new DraftRowInputDto
+                {
+                    RowId = m.Id == Guid.Empty ? Guid.CreateVersion7() : m.Id,
+                    ParentDraftRowId = phaseRowId,
+                    EntityType = nameof(CalendarEntity),
+                    PayloadJson = JsonSerializer.Serialize(new
+                    {
+                        m.Title,
+                        StartDate = (m.StartDate ?? p.StartDate)?.ToString("O"),
+                        EndDate = (m.EndDate ?? p.EndDate)?.ToString("O"),
+                        EntryType = CalendarEntryTypeEnum.Milestone.ToString(),
+                        m.Status,
+                        m.OwnerEmails,
+                        m.Comments
+                    })
+                });
+            }
+        }
+        return inputs;
     }
 
     private static List<ProgramTimelineRowDto> BuildProgramTimelineRows(IReadOnlyList<ProcessedDomainRowDto> rows)
