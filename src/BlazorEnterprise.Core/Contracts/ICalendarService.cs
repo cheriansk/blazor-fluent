@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Shared.DataListTypes;
 using BlazorEnterprise.Core.Domain.Calendar;
 using BlazorEnterprise.Core.Dtos.Response;
@@ -38,14 +39,12 @@ public interface ICalendarService
         Guid tenantId,
         Guid programId,
         bool forEdit = false,
-        Guid? revisionHeaderId = null,
         CancellationToken ct = default);
 
     Task<IReadOnlyList<CalendarEntity>> GetProjectCalendarEntitiesAsync(
         Guid tenantId,
         Guid projectId,
         bool forEdit = false,
-        Guid? revisionHeaderId = null,
         CancellationToken ct = default);
 
     // --- Direct Calendar Operations ---
@@ -55,14 +54,11 @@ public interface ICalendarService
 
     Task<Result<bool>> DeleteCalendarEntryAsync(Guid entryId, TaskLevelEnum level, CancellationToken ct = default);
 
-    // --- Enterprise Scenario Revision & Schedule Persistence (Shared between UI & Batch) ---
+    // --- Schedule Persistence (Shared between UI & Batch) ---
     Task<Result<int>> SaveProgramCalendarScheduleAsync(
         Guid tenantId,
         Guid programId,
         IReadOnlyList<BlazorEnterprise.Core.Dtos.ProgramTimelineRowDto> timelineRows,
-        Guid? revisionHeaderId = null,
-        bool isBatchDraft = false,
-        string? batchRevisionName = null,
         CancellationToken ct = default);
 
     Task<Result<int>> SaveProjectCalendarScheduleAsync(
@@ -70,8 +66,5 @@ public interface ICalendarService
         Guid projectId,
         Guid? programId,
         IReadOnlyList<BlazorEnterprise.Core.Dtos.ProjectPhaseDto> phases,
-        Guid? revisionHeaderId = null,
-        bool isBatchDraft = false,
-        string? batchRevisionName = null,
         CancellationToken ct = default);
 }

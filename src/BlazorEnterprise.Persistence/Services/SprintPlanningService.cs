@@ -1,7 +1,7 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Sprints;
 using BlazorEnterprise.Core.Domain.Tasks;
-using BlazorEnterprise.Core.Domain.Versioning;
 using BlazorEnterprise.Core.Dtos;
 using BlazorEnterprise.Persistence.Context;
 using BlazorEnterprise.Shared.DataListTypes;
@@ -13,7 +13,6 @@ namespace BlazorEnterprise.Persistence.Services;
 public class SprintPlanningService : ISprintPlanningService
 {
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
-    private readonly IRevisionService _revisionService;
     private readonly ITenantContext _tenantContext;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _dateTimeProvider;
@@ -21,14 +20,12 @@ public class SprintPlanningService : ISprintPlanningService
 
     public SprintPlanningService(
         IDbContextFactory<AppDbContext> dbFactory,
-        IRevisionService revisionService,
         ITenantContext tenantContext,
         ICurrentUser currentUser,
         IDateTimeProvider dateTimeProvider,
         ILogger<SprintPlanningService> logger)
     {
         _dbFactory = dbFactory;
-        _revisionService = revisionService;
         _tenantContext = tenantContext;
         _currentUser = currentUser;
         _dateTimeProvider = dateTimeProvider;
@@ -482,47 +479,6 @@ public class SprintPlanningService : ISprintPlanningService
             }
         }
 
-        // Get or create sprint plan revision header
-        var project = await context.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
-        var activeHeader = await _revisionService.GetActiveRevisionAsync(
-            TaskLevelEnum.Project,
-            VersionedFeatureTypeEnum.SprintPlan,
-            programId: project?.ProgramId,
-            projectId: projectId,
-            cancellationToken: cancellationToken);
-
-        Guid revisionHeaderId;
-        if (activeHeader != null)
-        {
-            revisionHeaderId = activeHeader.Id;
-        }
-        else
-        {
-            var revisions = await _revisionService.GetRevisionsAsync(
-                TaskLevelEnum.Project,
-                VersionedFeatureTypeEnum.SprintPlan,
-                programId: project?.ProgramId,
-                projectId: projectId,
-                cancellationToken: cancellationToken);
-
-            var existingDraft = revisions.FirstOrDefault(r => r.Status == RevisionStatusEnum.Draft);
-            if (existingDraft != null)
-            {
-                revisionHeaderId = existingDraft.Id;
-            }
-            else
-            {
-                var newDraft = await _revisionService.CreateDraftAsync(
-                    TaskLevelEnum.Project,
-                    VersionedFeatureTypeEnum.SprintPlan,
-                    "Sprint Plan v1",
-                    programId: project?.ProgramId,
-                    projectId: projectId,
-                    cancellationToken: cancellationToken);
-                revisionHeaderId = newDraft.Id;
-            }
-        }
-
         var currentVersionsList = await context.SprintItemVersions
             .AsTracking()
             .Include(iv => iv.Sprint)
@@ -633,11 +589,7 @@ public class SprintPlanningService : ISprintPlanningService
                 ActualHours = actualHours,
                 Status = status,
                 EffectiveFromDate = now,
-                EffectiveToDate = null,
-                RevisionHeaderId = revisionHeaderId,
-                RelId = currentVersion?.RelId ?? Guid.CreateVersion7(),
-                VerNum = (currentVersion?.VerNum ?? 0) + 1,
-                ParentRowId = currentVersion?.Id ?? Guid.Empty
+                EffectiveToDate = null
             };
             context.SprintItemVersions.Add(newVersion);
         }

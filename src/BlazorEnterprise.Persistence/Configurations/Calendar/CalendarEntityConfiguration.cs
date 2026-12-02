@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Shared.DataListTypes;
 using BlazorEnterprise.Core.Domain.Calendar;
 using Microsoft.EntityFrameworkCore;
@@ -54,20 +55,6 @@ public class CalendarEntityConfiguration : IEntityTypeConfiguration<CalendarEnti
         builder.Property(c => c.ParentProgramCalendarId)
             .IsRequired(false);
 
-        // Versioning properties (IVersionedEntity)
-        builder.Property(c => c.RevisionHeaderId)
-            .IsRequired();
-
-        builder.Property(c => c.RelId)
-            .IsRequired();
-
-        builder.Property(c => c.VerNum)
-            .IsRequired();
-
-        builder.Property(c => c.ParentRowId)
-            .IsRequired()
-            .HasDefaultValue(Guid.Empty);
-
         // Soft delete properties
         builder.Property(c => c.IsDeleted)
             .IsRequired()
@@ -85,11 +72,6 @@ public class CalendarEntityConfiguration : IEntityTypeConfiguration<CalendarEnti
         builder.Property(c => c.ProjectId).IsRequired(false);
 
         // Relationships
-        builder.HasOne(c => c.RevisionHeader)
-            .WithMany()
-            .HasForeignKey(c => c.RevisionHeaderId)
-            .OnDelete(DeleteBehavior.Restrict);
-
         builder.HasOne(c => c.ParentTimeline)
             .WithMany(c => c.Milestones)
             .HasForeignKey(c => c.ParentTimelineId)
@@ -103,14 +85,5 @@ public class CalendarEntityConfiguration : IEntityTypeConfiguration<CalendarEnti
             .HasDatabaseName("IX_Calendars_Tenant_Program");
         builder.HasIndex(c => new { c.TenantId, c.ProjectId })
             .HasDatabaseName("IX_Calendars_Tenant_Project");
-        builder.HasIndex(c => c.RevisionHeaderId)
-            .HasDatabaseName("IX_Calendars_RevisionHeaderId");
-
-        builder.HasIndex(c => c.RelId)
-            .HasDatabaseName("IX_Calendars_RelId");
-
-        builder.HasIndex(c => new { c.RevisionHeaderId, c.RelId })
-            .IsUnique()
-            .HasDatabaseName("IX_Calendars_Revision_RelId");
     }
 }

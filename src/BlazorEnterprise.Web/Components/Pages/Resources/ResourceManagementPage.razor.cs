@@ -1,7 +1,7 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Identity;
 using BlazorEnterprise.Core.Dtos;
-using BlazorEnterprise.Core.Models;
 using BlazorEnterprise.Shared.DataListTypes;
 using BlazorEnterprise.Shared.Extensions;
 using Microsoft.AspNetCore.Components;
@@ -11,15 +11,12 @@ namespace BlazorEnterprise.Web.Components.Pages.Resources;
 public partial class ResourceManagementPage : ComponentBase, IDisposable
 {
     [Inject] private IResourceManagementService ResourceService { get; set; } = default!;
-    [Inject] private IRevisionService RevisionService { get; set; } = default!;
     [Inject] private IProjectContext ProjectContext { get; set; } = default!;
     [Inject] private NavigationManager NavManager { get; set; } = default!;
     [Inject] private ILogger<ResourceManagementPage> Logger { get; set; } = default!;
 
     private ResourcePlanSummaryDto? _planSummary;
-    private List<RevisionSummaryDto> _revisions = new();
-    private Guid _selectedRevisionId;
-    private bool _isReadOnly => _planSummary?.IsLocked ?? true;
+    private bool _isReadOnly => false;
 
     private string _filterName = string.Empty;
     private string _filterRole = string.Empty;
@@ -74,38 +71,7 @@ public partial class ResourceManagementPage : ComponentBase, IDisposable
         if (!ProjectContext.HasProject) return;
 
         var projectId = ProjectContext.ProjectId!.Value;
-        _revisions = await ResourceService.GetAllocationPlanHistoryAsync(projectId);
-
-        if (_selectedRevisionId == Guid.Empty || !_revisions.Any(r => r.Id == _selectedRevisionId))
-        {
-            var active = _revisions.FirstOrDefault(r => r.Status == RevisionStatusEnum.Active);
-            var draft = _revisions.FirstOrDefault(r => r.Status == RevisionStatusEnum.Draft);
-            _selectedRevisionId = draft?.Id ?? active?.Id ?? Guid.Empty;
-        }
-
-        _planSummary = await ResourceService.GetResourcePlanSummaryAsync(
-            projectId,
-            _selectedRevisionId != Guid.Empty ? _selectedRevisionId : null);
-
-        if (_planSummary != null && _selectedRevisionId == Guid.Empty)
-        {
-            _selectedRevisionId = _planSummary.RevisionHeaderId;
-            _revisions = await ResourceService.GetAllocationPlanHistoryAsync(projectId);
-        }
-    }
-
-    private async Task HandleRevisionChanged(Guid revisionId)
-    {
-        _selectedRevisionId = revisionId;
-        if (ProjectContext.HasProject)
-        {
-            _planSummary = await ResourceService.GetResourcePlanSummaryAsync(ProjectContext.ProjectId!.Value, revisionId);
-        }
-    }
-
-    private async Task HandleDataMutated()
-    {
-        await LoadPageDataAsync();
+        _planSummary = await ResourceService.GetResourcePlanSummaryAsync(projectId);
     }
 
     private async Task OpenAddResourceModal()
@@ -145,11 +111,11 @@ public partial class ResourceManagementPage : ComponentBase, IDisposable
 
     private async Task SetCellAllocation(Guid projectResourceId, DateTime date, string? valueStr)
     {
-        if (_planSummary == null) return;
+        if (_planSummary == null || !ProjectContext.HasProject) return;
         if (int.TryParse(valueStr, out var pct))
         {
             pct = Math.Clamp(pct, 0, 100);
-            await ResourceService.SetResourceAllocationAsync(_planSummary.RevisionHeaderId, projectResourceId, date, pct);
+            await ResourceService.SetResourceAllocationAsync(ProjectContext.ProjectId!.Value, projectResourceId, date, pct);
             await LoadPageDataAsync();
         }
     }

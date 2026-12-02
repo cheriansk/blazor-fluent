@@ -90,7 +90,10 @@ All code is governed at compile time by `TemplateGuard.Analyzers`:
   1. Inherit `TenantAuditableEntity` (tenant-scoped), `AuditableEntity` (host-wide), or `BaseEntity`.
   2. Implement tenancy boundary: `ITenantEntity` or `IGlobalEntity`.
   3. Implement **exactly one** deletion lifecycle marker: `ISoftDeletableEntity`, `IHardDeletableEntity`, or `IImmutableEntity`.
-  4. If implementing `IProjectScopedEntity`, MUST also implement `ITenantEntity`.
+  4. Implement **exactly one** versioning marker: `IUnversionedEntity` (empty), `IVersionedEntity` (empty), or `IVersionableEntity` (carries `RevisionHeaderId`, `RelId`, `VerNum`, `ParentRowId`, `SetVersionNumber`). *(Note: Versioning implementation has been removed pending redesign; all entities currently implement `IUnversionedEntity`. Do not use `IVersionedEntity` or `IVersionableEntity` until the new versioning design is approved.)*
+  5. **Same-Marker Child Inheritance**: If a child entity extends a parent entity, it MUST keep the same versioning marker as its parent (no mixing).
+  6. **No Cross-Boundary FKs / Collections**: An `IUnversionedEntity` cannot reference `IVersionedEntity` / `IVersionableEntity` via foreign key or navigation collection, and vice versa.
+  7. If implementing `IProjectScopedEntity`, MUST also implement `ITenantEntity`.
 - **`TG009` (Companion Validator Law)**: Every concrete entity must have a companion `AbstractValidator<TEntity>` in `BlazorEnterprise.Core` enforcing single-entity invariants (never inject `DbContext` into validators).
 - **`TG010` (Companion EF Configuration Law)**: Every mapped concrete entity must have a companion `IEntityTypeConfiguration<TEntity>` in `BlazorEnterprise.Persistence/Configurations/` using EF Core Fluent API only (no EF mapping attributes on entities).
 - **`TG011` (`DateOnly` Strictly Prohibited)**: Never use `DateOnly` or `DateOnly?` in entities, DTOs, services, or UI. Always use UTC `DateTime` (`timestamptz`). Compare business dates using `.Date` or half-open intervals (`< nextDay && >= targetDate`).

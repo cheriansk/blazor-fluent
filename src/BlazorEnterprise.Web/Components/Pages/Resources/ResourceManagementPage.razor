@@ -1,3 +1,4 @@
+@* [NEED-HUMAN-REVIEW] *@
 @page "/resources"
 @rendermode InteractiveServer
 @namespace BlazorEnterprise.Web.Components.Pages.Resources
@@ -23,7 +24,7 @@
     }
     else
     {
-        <!-- Header & Revision Versioning Toolbar -->
+        <!-- Header -->
         <div class="page-header-row">
             <div>
                 <h2 class="page-title">Resource Management</h2>
@@ -31,7 +32,7 @@
             </div>
 
             <div class="header-actions">
-                <button type="button" class="csk-btn csk-btn-secondary" @onclick="OpenAddResourceModal" disabled="@_isReadOnly">
+                <button type="button" class="csk-btn csk-btn-secondary" @onclick="OpenAddResourceModal">
                     <CskIcon Icon="@CskIcons.PersonAdd" />
                     <span>Add Resource</span>
                 </button>
@@ -40,24 +41,6 @@
 
         @if (_planSummary != null)
         {
-            <div class="toolbar-wrapper">
-                <RevisionToolbarComp Revisions="_revisions"
-                                     SelectedRevisionId="_selectedRevisionId"
-                                     ScopeLevel="TaskLevelEnum.Project"
-                                     FeatureType="VersionedFeatureTypeEnum.ResourceAllocationPlan"
-                                     ProjectId="ProjectContext.ProjectId"
-                                     OnRevisionChanged="HandleRevisionChanged"
-                                     OnDataMutated="HandleDataMutated" />
-            </div>
-
-            @if (_planSummary.IsLocked)
-            {
-                <div class="locked-banner">
-                    <CskIcon Icon="@CskIcons.LockClosed" Class="banner-icon" />
-                    <span>This allocation plan is <strong>@_planSummary.Status</strong> (read-only). To modify team allocations, submit a new draft or select an active working draft.</span>
-                </div>
-            }
-
             <!-- Summary Utilization Cards -->
             <div class="utilization-cards-row">
                 <div class="stat-card">

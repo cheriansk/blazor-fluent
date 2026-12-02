@@ -1,4 +1,4 @@
-﻿using BlazorEnterprise.Core.Domain.Versioning;
+﻿// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Resources;
 using BlazorEnterprise.Core.Domain.Sprints;
 using System.Reflection;
@@ -200,7 +200,6 @@ public class AppDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<BlazorEnterprise.Core.Domain.DocumentParsing.ScanFindingEntity> ScanFindings => Set<BlazorEnterprise.Core.Domain.DocumentParsing.ScanFindingEntity>();
     public DbSet<BlazorEnterprise.Core.Domain.Tenancy.ProgramTeamEntity> ProgramTeams => Set<BlazorEnterprise.Core.Domain.Tenancy.ProgramTeamEntity>();
     public DbSet<BlazorEnterprise.Core.Domain.DocumentParsing.JsonComparisonResultEntity> JsonComparisonResults => Set<BlazorEnterprise.Core.Domain.DocumentParsing.JsonComparisonResultEntity>();
-    public DbSet<RevisionHeaderEntity> RevisionHeaders => Set<RevisionHeaderEntity>();
 
 
 
@@ -312,20 +311,16 @@ public class AppDbContext : DbContext, IDataProtectionKeyContext
 
             var isProjectScoped = typeof(ProjectScopedEntity).IsAssignableFrom(clrType);
             var isVersioned = typeof(IVersionedEntity).IsAssignableFrom(clrType);
+            var isVersionable = typeof(IVersionableEntity).IsAssignableFrom(clrType);
             var isUnversioned = typeof(IUnversionedEntity).IsAssignableFrom(clrType);
 
-            // Fail-closed Versioning Architecture Rule: every entity must implement either IVersionedEntity OR IUnversionedEntity
-            if (!isVersioned && !isUnversioned)
+            // Fail-closed Versioning Architecture Rule: every entity must implement exactly ONE of IVersionedEntity, IVersionableEntity, or IUnversionedEntity
+            var versionMarkerCount = (isVersioned ? 1 : 0) + (isVersionable ? 1 : 0) + (isUnversioned ? 1 : 0);
+            if (versionMarkerCount != 1)
             {
                 throw new InvalidOperationException(
                     $"Entity '{clrType.Name}' violates versioning governance architecture! " +
-                    $"It must implement either '{nameof(IVersionedEntity)}' or '{nameof(IUnversionedEntity)}'.");
-            }
-            if (isVersioned && isUnversioned)
-            {
-                throw new InvalidOperationException(
-                    $"Entity '{clrType.Name}' violates versioning governance architecture! " +
-                    $"It cannot implement both '{nameof(IVersionedEntity)}' and '{nameof(IUnversionedEntity)}'.");
+                    $"It must implement exactly one of '{nameof(IVersionedEntity)}', '{nameof(IVersionableEntity)}', or '{nameof(IUnversionedEntity)}'.");
             }
 
 
@@ -605,38 +600,6 @@ public class AppDbContext : DbContext, IDataProtectionKeyContext
                     .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
 
             }
-            if (isVersioned)
-            {
-                entityType.FindProperty(nameof(IVersionedEntity.RevisionHeaderId))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(IVersionedEntity.RelId))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(IVersionedEntity.VerNum))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                                entityType.FindProperty(nameof(IVersionedEntity.ParentRowId))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-            }
-
-            if (clrType == typeof(RevisionHeaderEntity))
-            {
-                entityType.FindProperty(nameof(RevisionHeaderEntity.VerNum))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(RevisionHeaderEntity.ScopeLevel))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(RevisionHeaderEntity.FeatureType))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(RevisionHeaderEntity.ProgramId))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(RevisionHeaderEntity.ProjectId))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(RevisionHeaderEntity.ParentVerNum))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(RevisionHeaderEntity.ParentRevisionHeaderId))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-                entityType.FindProperty(nameof(RevisionHeaderEntity.CreatorEmail))?
-                    .SetAfterSaveBehavior(PropertySaveBehavior.Throw);
-            }
-
         }
 
     }

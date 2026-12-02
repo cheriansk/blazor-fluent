@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Options;
 using BlazorEnterprise.Core.Configuration;
 using BlazorEnterprise.Core.Utilities;
-﻿using BlazorEnterprise.Core.Contracts;
+﻿// [NEED-HUMAN-REVIEW]
+using BlazorEnterprise.Core.Contracts;
 
 using BlazorEnterprise.Core.Extensions;
 
@@ -962,7 +963,9 @@ public class HierarchyAuthorizationService : IHierarchyAuthorizationService
     {
         var targetUserId = !string.IsNullOrWhiteSpace(userId)
             ? userId
-            : (!string.IsNullOrWhiteSpace(_currentUser.UserId) ? _currentUser.UserId : "anonymous");
+            : (_currentUser.IsAuthenticated && !string.IsNullOrWhiteSpace(_currentUser.UserId)
+                ? _currentUser.UserId
+                : "anonymous");
 
         var effectiveRole = await GetEffectiveProgramRoleAsync(programId, targetUserId, ct);
         if (!effectiveRole.HasValue || (int)effectiveRole.Value < (int)minimumTier)
@@ -986,7 +989,9 @@ public class HierarchyAuthorizationService : IHierarchyAuthorizationService
     {
         var targetUserId = !string.IsNullOrWhiteSpace(userId)
             ? userId
-            : (!string.IsNullOrWhiteSpace(_currentUser.UserId) ? _currentUser.UserId : "anonymous");
+            : (_currentUser.IsAuthenticated && !string.IsNullOrWhiteSpace(_currentUser.UserId)
+                ? _currentUser.UserId
+                : "anonymous");
 
         if (!await IsTenantAdminAsync(tenantId, targetUserId, ct))
         {

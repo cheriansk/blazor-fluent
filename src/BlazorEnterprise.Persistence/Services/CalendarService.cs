@@ -1,6 +1,5 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Persistence.Extensions;
-using BlazorEnterprise.Core.Domain.Versioning;
-
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Shared.DataListTypes;
 using BlazorEnterprise.Core.Domain.Calendar;
@@ -18,19 +17,15 @@ public class CalendarService : ICalendarService
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CalendarService> _logger;
 
-    private readonly IRevisionService _revisionService;
-
     public CalendarService(
         IDbContextFactory<AppDbContext> dbFactory,
         IEnumerable<IWorkItemRollupProvider> rollupProviders,
         ICurrentUser currentUser,
-        IRevisionService revisionService,
         ILogger<CalendarService> logger)
     {
         _dbFactory = dbFactory;
         _rollupProviders = rollupProviders;
         _currentUser = currentUser;
-        _revisionService = revisionService;
         _logger = logger;
     }
 
@@ -42,11 +37,9 @@ public class CalendarService : ICalendarService
         CancellationToken ct = default)
     {
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
-        // 1. Direct program calendar entries
         var query = _context.Calendars
             .AsNoTracking()
             .Where(c => c.ProgramId == programId && !c.IsDeleted &&
-                        c.RevisionHeader!.Status == RevisionStatusEnum.Active &&
                         c.StartDate <= endUtc && (c.EndDate ?? c.StartDate) >= startUtc);
 
         if (tenantId != Guid.Empty)
@@ -60,7 +53,7 @@ public class CalendarService : ICalendarService
         {
             Id = c.Id,
             Title = c.Title,
-            Description = c.Description,
+            Description = c.Description ?? string.Empty,
             StartUtc = c.StartDate,
             EndUtc = c.EndDate ?? c.StartDate,
             IsAllDay = true,
@@ -77,8 +70,6 @@ public class CalendarService : ICalendarService
             Level = TaskLevelEnum.Program
         }).ToList();
 
-        // 2. Extensible plugin fan-out for work items
-        // Sequential execution across shared AppDbContext to prevent concurrency violations
         var combinedRollups = new List<CalendarItemDto>();
         foreach (var provider in _rollupProviders)
         {
@@ -101,11 +92,9 @@ public class CalendarService : ICalendarService
         CancellationToken ct = default)
     {
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
-        // 1. Direct project calendar entries
         var query = _context.Calendars
             .AsNoTracking()
             .Where(c => c.ProjectId == projectId && !c.IsDeleted &&
-                        c.RevisionHeader!.Status == RevisionStatusEnum.Active &&
                         c.StartDate <= endUtc && (c.EndDate ?? c.StartDate) >= startUtc);
 
         if (tenantId != Guid.Empty)
@@ -119,7 +108,7 @@ public class CalendarService : ICalendarService
         {
             Id = c.Id,
             Title = c.Title,
-            Description = c.Description,
+            Description = c.Description ?? string.Empty,
             StartUtc = c.StartDate,
             EndUtc = c.EndDate ?? c.StartDate,
             IsAllDay = true,
@@ -136,8 +125,6 @@ public class CalendarService : ICalendarService
             Level = TaskLevelEnum.Project
         }).ToList();
 
-        // 2. Extensible plugin fan-out for work items
-        // Sequential execution across shared AppDbContext to prevent concurrency violations
         var combinedRollups = new List<CalendarItemDto>();
         foreach (var provider in _rollupProviders)
         {
@@ -160,7 +147,6 @@ public class CalendarService : ICalendarService
         CancellationToken ct = default)
     {
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
-        // 1. Direct user calendar entries
         Guid.TryParse(userId, out var userGuid);
         var directEntries = await _context.UserCalendars
             .AsNoTracking()
@@ -172,7 +158,7 @@ public class CalendarService : ICalendarService
         {
             Id = c.Id,
             Title = c.Title,
-            Description = c.Description,
+            Description = c.Description ?? string.Empty,
             StartUtc = c.StartDate,
             EndUtc = c.EndDate ?? c.StartDate,
             DueDate = c.DueDate,
@@ -189,8 +175,6 @@ public class CalendarService : ICalendarService
             Level = TaskLevelEnum.User
         }).ToList();
 
-        // 2. Extensible plugin fan-out for work items
-        // Sequential execution across shared AppDbContext to prevent concurrency violations
         var combinedRollups = new List<CalendarItemDto>();
         foreach (var provider in _rollupProviders)
         {
@@ -209,22 +193,12 @@ public class CalendarService : ICalendarService
         Guid tenantId,
         Guid programId,
         bool forEdit = false,
-        Guid? revisionHeaderId = null,
         CancellationToken ct = default)
     {
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
         var query = _context.Calendars
             .WithTracking(forEdit)
             .Where(c => c.ProgramId == programId && !c.IsDeleted);
-
-        if (revisionHeaderId.HasValue && revisionHeaderId.Value != Guid.Empty)
-        {
-            query = query.Where(c => c.RevisionHeaderId == revisionHeaderId.Value);
-        }
-        else
-        {
-            query = query.Where(c => c.RevisionHeader!.Status == RevisionStatusEnum.Active);
-        }
 
         if (tenantId != Guid.Empty)
         {
@@ -238,22 +212,12 @@ public class CalendarService : ICalendarService
         Guid tenantId,
         Guid projectId,
         bool forEdit = false,
-        Guid? revisionHeaderId = null,
         CancellationToken ct = default)
     {
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
         var query = _context.Calendars
             .WithTracking(forEdit)
             .Where(c => c.ProjectId == projectId && !c.IsDeleted);
-
-        if (revisionHeaderId.HasValue && revisionHeaderId.Value != Guid.Empty)
-        {
-            query = query.Where(c => c.RevisionHeaderId == revisionHeaderId.Value);
-        }
-        else
-        {
-            query = query.Where(c => c.RevisionHeader!.Status == RevisionStatusEnum.Active);
-        }
 
         if (tenantId != Guid.Empty)
         {
@@ -268,87 +232,6 @@ public class CalendarService : ICalendarService
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
         try
         {
-            if (entry.RevisionHeaderId == Guid.Empty)
-
-            {
-
-                var activeHeader = await _context.Set<RevisionHeaderEntity>()
-
-                    .AsNoTracking()
-
-                    .FirstOrDefaultAsync(r => r.TenantId == entry.TenantId &&
-
-                                              r.ScopeLevel == TaskLevelEnum.Program &&
-
-                                              r.FeatureType == VersionedFeatureTypeEnum.ProgramCalendar &&
-
-                                              r.ProgramId == entry.ProgramId && r.ProjectId == null &&
-
-                                              (r.Status == RevisionStatusEnum.Active || r.Status == RevisionStatusEnum.Draft) &&
-
-                                              !r.IsDeleted, ct);
-
-
-
-                if (activeHeader == null)
-
-                {
-
-                    activeHeader = new RevisionHeaderEntity
-
-                    {
-
-                        TenantId = entry.TenantId,
-
-                        ScopeLevel = TaskLevelEnum.Program,
-
-                        FeatureType = VersionedFeatureTypeEnum.ProgramCalendar,
-
-                        ProgramId = entry.ProgramId,
-
-                        ProjectId = null,
-
-                        VerNum = 1,
-
-                        RevisionName = "Initial Baseline",
-
-                        Status = RevisionStatusEnum.Active,
-
-                        ActivatedAtUtc = DateTime.UtcNow,
-                        CreatorEmail = _currentUser.Email ?? _currentUser.UserId ?? "system@local",
-
-                        ParentVerNum = -1,
-
-                        ParentRevisionHeaderId = Guid.Empty
-
-                    };
-
-                    await _context.Set<RevisionHeaderEntity>().AddAsync(activeHeader, ct);
-
-                    _context.IsTransactionScopeCommitAuthorized = true; try { await _context.SaveChangesAsync(ct); } finally { _context.IsTransactionScopeCommitAuthorized = false; }
-
-                }
-
-
-
-                entry.RevisionHeaderId = activeHeader.Id;
-
-                entry.VerNum = activeHeader.VerNum;
-
-            }
-
-
-
-            if (entry.RelId == Guid.Empty)
-
-            {
-
-                entry.RelId = entry.Id != Guid.Empty ? entry.Id : Guid.NewGuid();
-
-            }
-
-
-
             var existing = await _context.Calendars.AsTracking().FirstOrDefaultAsync(c => c.Id == entry.Id, ct);
             if (existing != null)
             {
@@ -386,102 +269,14 @@ public class CalendarService : ICalendarService
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
         try
         {
-            if (entry.RevisionHeaderId == Guid.Empty)
-
+            if (entry.ProgramId == null || entry.ProgramId == Guid.Empty)
             {
-
-                var activeHeader = await _context.Set<RevisionHeaderEntity>()
-
-                    .AsNoTracking()
-
-                    .FirstOrDefaultAsync(r => r.TenantId == entry.TenantId &&
-
-                                              r.ScopeLevel == TaskLevelEnum.Project &&
-
-                                              r.FeatureType == VersionedFeatureTypeEnum.ProjectCalendar &&
-
-                                              r.ProjectId == entry.ProjectId &&
-
-                                              (r.Status == RevisionStatusEnum.Active || r.Status == RevisionStatusEnum.Draft) &&
-
-                                              !r.IsDeleted, ct);
-
-
-
-                if (activeHeader == null)
-
+                var proj = await _context.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == entry.ProjectId, ct);
+                if (proj?.ProgramId != null)
                 {
-
-                    var resolvedProgramId = entry.ProgramId;
-
-                    if (resolvedProgramId == Guid.Empty)
-
-                    {
-
-                        var proj = await _context.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == entry.ProjectId, ct);
-
-                        resolvedProgramId = proj?.ProgramId ?? Guid.Empty;
-
-                        entry.ProgramId = resolvedProgramId;
-
-                    }
-
-
-
-                    activeHeader = new RevisionHeaderEntity
-
-                    {
-
-                        TenantId = entry.TenantId,
-
-                        ScopeLevel = TaskLevelEnum.Project,
-
-                        FeatureType = VersionedFeatureTypeEnum.ProjectCalendar,
-
-                        ProgramId = resolvedProgramId,
-
-                        ProjectId = entry.ProjectId,
-
-                        VerNum = 1,
-
-                        RevisionName = "Initial Baseline",
-
-                        Status = RevisionStatusEnum.Active,
-
-                        ActivatedAtUtc = DateTime.UtcNow,
-                        CreatorEmail = _currentUser.Email ?? _currentUser.UserId ?? "system@local",
-
-                        ParentVerNum = -1,
-
-                        ParentRevisionHeaderId = Guid.Empty
-
-                    };
-
-                    await _context.Set<RevisionHeaderEntity>().AddAsync(activeHeader, ct);
-
-                    _context.IsTransactionScopeCommitAuthorized = true; try { await _context.SaveChangesAsync(ct); } finally { _context.IsTransactionScopeCommitAuthorized = false; }
-
+                    entry.ProgramId = proj.ProgramId;
                 }
-
-
-
-                entry.RevisionHeaderId = activeHeader.Id;
-
-                entry.VerNum = activeHeader.VerNum;
-
             }
-
-
-
-            if (entry.RelId == Guid.Empty)
-
-            {
-
-                entry.RelId = entry.Id != Guid.Empty ? entry.Id : Guid.NewGuid();
-
-            }
-
-
 
             var existing = await _context.Calendars.AsTracking().FirstOrDefaultAsync(c => c.Id == entry.Id, ct);
             if (existing != null)
@@ -538,15 +333,7 @@ public class CalendarService : ICalendarService
         await using var _context = await _dbFactory.CreateDbContextAsync(ct);
         try
         {
-            if (level == TaskLevelEnum.Program)
-            {
-                var entry = await _context.Calendars.AsTracking().FirstOrDefaultAsync(c => c.Id == entryId, ct);
-                if (entry == null) return Result<bool>.Failure("Entry not found.");
-                entry.IsDeleted = true;
-                entry.DeletedAtUtc = DateTime.UtcNow;
-                entry.DeletedBy = _currentUser.Email ?? _currentUser.UserId;
-            }
-            else if (level == TaskLevelEnum.Project)
+            if (level == TaskLevelEnum.Program || level == TaskLevelEnum.Project)
             {
                 var entry = await _context.Calendars.AsTracking().FirstOrDefaultAsync(c => c.Id == entryId, ct);
                 if (entry == null) return Result<bool>.Failure("Entry not found.");
@@ -577,16 +364,13 @@ public class CalendarService : ICalendarService
         Guid tenantId,
         Guid programId,
         IReadOnlyList<BlazorEnterprise.Core.Dtos.ProgramTimelineRowDto> timelineRows,
-        Guid? revisionHeaderId = null,
-        bool isBatchDraft = false,
-        string? batchRevisionName = null,
         CancellationToken ct = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(ct);
 
         if (context.Database.CurrentTransaction != null)
         {
-            return await ExecuteSaveProgramCalendarScheduleAsync(context, tenantId, programId, timelineRows, revisionHeaderId, isBatchDraft, batchRevisionName, ct);
+            return await ExecuteSaveProgramCalendarScheduleAsync(context, tenantId, programId, timelineRows, ct);
         }
 
         var strategy = context.Database.CreateExecutionStrategy();
@@ -595,7 +379,7 @@ public class CalendarService : ICalendarService
             await using var transaction = await context.Database.BeginTransactionAsync(ct);
             try
             {
-                var result = await ExecuteSaveProgramCalendarScheduleAsync(context, tenantId, programId, timelineRows, revisionHeaderId, isBatchDraft, batchRevisionName, ct);
+                var result = await ExecuteSaveProgramCalendarScheduleAsync(context, tenantId, programId, timelineRows, ct);
                 if (result.Succeeded)
                 {
                     await transaction.CommitAsync(ct);
@@ -620,76 +404,15 @@ public class CalendarService : ICalendarService
         Guid tenantId,
         Guid programId,
         IReadOnlyList<BlazorEnterprise.Core.Dtos.ProgramTimelineRowDto> timelineRows,
-        Guid? revisionHeaderId,
-        bool isBatchDraft,
-        string? batchRevisionName,
         CancellationToken ct)
     {
         var actingUser = !string.IsNullOrWhiteSpace(_currentUser.Email) ? _currentUser.Email : _currentUser.UserId ?? "system@local";
         var now = DateTime.UtcNow;
 
-        RevisionHeaderEntity targetHeader;
-        if (isBatchDraft)
-        {
-            targetHeader = await _revisionService.CreateDraftAsync(
-                scopeLevel: TaskLevelEnum.Program,
-                featureType: VersionedFeatureTypeEnum.ProgramCalendar,
-                revisionName: batchRevisionName ?? $"Batch Import - {now:yyyy-MM-dd HH:mm}",
-                sourceRevisionHeaderId: revisionHeaderId,
-                programId: programId,
-                projectId: null,
-                isBatch: true,
-                cancellationToken: ct);
-        }
-        else if (revisionHeaderId.HasValue && revisionHeaderId.Value != Guid.Empty)
-        {
-            var header = await context.RevisionHeaders.FirstOrDefaultAsync(r => r.Id == revisionHeaderId.Value && r.TenantId == tenantId, ct);
-            if (header == null)
-            {
-                return Result<int>.Failure($"Revision header '{revisionHeaderId.Value}' was not found.");
-            }
-            targetHeader = header;
-        }
-        else
-        {
-            var activeHeader = await context.RevisionHeaders.FirstOrDefaultAsync(
-                r => r.TenantId == tenantId && r.ScopeLevel == TaskLevelEnum.Program &&
-                     r.FeatureType == VersionedFeatureTypeEnum.ProgramCalendar && r.ProgramId == programId &&
-                     (r.Status == RevisionStatusEnum.Active || r.Status == RevisionStatusEnum.Draft) && !r.IsDeleted, ct);
-
-            if (activeHeader == null)
-            {
-                activeHeader = new RevisionHeaderEntity
-                {
-                    Id = Guid.CreateVersion7(),
-                    TenantId = tenantId,
-                    ScopeLevel = TaskLevelEnum.Program,
-                    FeatureType = VersionedFeatureTypeEnum.ProgramCalendar,
-                    ProgramId = programId,
-                    VerNum = 1,
-                    RevisionName = "Initial Baseline",
-                    Status = RevisionStatusEnum.Active,
-                    ActivatedAtUtc = now,
-                    CreatorEmail = actingUser,
-                    ParentVerNum = -1,
-                    ParentRevisionHeaderId = Guid.Empty,
-                    Created = now,
-                    CreatedBy = actingUser,
-                    Updated = now,
-                    UpdatedBy = actingUser
-                };
-                context.RevisionHeaders.Add(activeHeader);
-                context.IsTransactionScopeCommitAuthorized = true; try { await context.SaveChangesAsync(ct); } finally { context.IsTransactionScopeCommitAuthorized = false; }
-            }
-            targetHeader = activeHeader;
-        }
-
         var existingRows = await context.Calendars
             .AsTracking()
             .Where(c => c.TenantId == tenantId && c.ProgramId == programId && !c.IsDeleted)
             .ToListAsync(ct);
-
-        var activeBaselineRows = existingRows.Where(r => r.RevisionHeaderId == targetHeader.ParentRevisionHeaderId).ToList();
 
         var activeTimelineIds = new HashSet<Guid>();
         var activeMilestoneIds = new HashSet<Guid>();
@@ -703,14 +426,7 @@ public class CalendarService : ICalendarService
                 activeTimelineIds.Add(rowId);
                 var rowStatus = row.Status.ToEnum(CalendarEntryStatusEnum.New);
 
-                var matchedActiveTimeline = activeBaselineRows.FirstOrDefault(r =>
-                    r.EntryType == CalendarEntryTypeEnum.Timeline &&
-                    string.Equals(r.Title, row.Title, StringComparison.OrdinalIgnoreCase));
-
-                var timelineRelId = matchedActiveTimeline?.RelId ?? Guid.CreateVersion7();
-                var timelineParentRowId = matchedActiveTimeline?.Id ?? Guid.Empty;
-
-                var existingTimeline = existingRows.FirstOrDefault(c => c.Id == rowId && c.RevisionHeaderId == targetHeader.Id);
+                var existingTimeline = existingRows.FirstOrDefault(c => c.Id == rowId);
                 if (existingTimeline != null)
                 {
                     existingTimeline.Title = row.Title;
@@ -728,10 +444,6 @@ public class CalendarService : ICalendarService
                         Id = rowId,
                         TenantId = tenantId,
                         ProgramId = programId,
-                        RevisionHeaderId = targetHeader.Id,
-                        RelId = timelineRelId,
-                        VerNum = targetHeader.VerNum,
-                        ParentRowId = timelineParentRowId,
                         Title = row.Title,
                         StartDate = row.StartDate ?? now.Date,
                         EndDate = row.EndDate,
@@ -753,14 +465,7 @@ public class CalendarService : ICalendarService
                     activeMilestoneIds.Add(milestoneId);
                     var mStatus = m.Status.ToEnum(CalendarEntryStatusEnum.New);
 
-                    var matchedActiveMilestone = activeBaselineRows.FirstOrDefault(r =>
-                        r.EntryType == CalendarEntryTypeEnum.Milestone &&
-                        string.Equals(r.Title, m.Title, StringComparison.OrdinalIgnoreCase));
-
-                    var milestoneRelId = matchedActiveMilestone?.RelId ?? Guid.CreateVersion7();
-                    var milestoneParentRowId = matchedActiveMilestone?.Id ?? Guid.Empty;
-
-                    var existingMilestone = existingRows.FirstOrDefault(c => c.Id == milestoneId && c.RevisionHeaderId == targetHeader.Id);
+                    var existingMilestone = existingRows.FirstOrDefault(c => c.Id == milestoneId);
                     if (existingMilestone != null)
                     {
                         existingMilestone.ParentTimelineId = rowId;
@@ -780,10 +485,6 @@ public class CalendarService : ICalendarService
                             Id = milestoneId,
                             TenantId = tenantId,
                             ProgramId = programId,
-                            RevisionHeaderId = targetHeader.Id,
-                            RelId = milestoneRelId,
-                            VerNum = targetHeader.VerNum,
-                            ParentRowId = milestoneParentRowId,
                             ParentTimelineId = rowId,
                             Title = m.Title,
                             StartDate = m.StartDate ?? row.StartDate ?? now.Date,
@@ -804,30 +505,24 @@ public class CalendarService : ICalendarService
             }
         }
 
-        if (!isBatchDraft)
+        foreach (var entry in existingRows)
         {
-            var targetRevisionExisting = existingRows.Where(r => r.RevisionHeaderId == targetHeader.Id).ToList();
-            foreach (var entry in targetRevisionExisting)
+            if (entry.EntryType == CalendarEntryTypeEnum.Timeline && !activeTimelineIds.Contains(entry.Id))
             {
-                if (entry.EntryType == CalendarEntryTypeEnum.Timeline && !activeTimelineIds.Contains(entry.Id))
-                {
-                    entry.IsDeleted = true;
-                    entry.DeletedAtUtc = now;
-                    entry.DeletedBy = actingUser;
-                }
-                else if (entry.EntryType == CalendarEntryTypeEnum.Milestone && !activeMilestoneIds.Contains(entry.Id))
-                {
-                    entry.IsDeleted = true;
-                    entry.DeletedAtUtc = now;
-                    entry.DeletedBy = actingUser;
-                }
+                entry.IsDeleted = true;
+                entry.DeletedAtUtc = now;
+                entry.DeletedBy = actingUser;
+            }
+            else if (entry.EntryType == CalendarEntryTypeEnum.Milestone && !activeMilestoneIds.Contains(entry.Id))
+            {
+                entry.IsDeleted = true;
+                entry.DeletedAtUtc = now;
+                entry.DeletedBy = actingUser;
             }
         }
 
-
         context.IsTransactionScopeCommitAuthorized = true; try { await context.SaveChangesAsync(ct); } finally { context.IsTransactionScopeCommitAuthorized = false; }
-        _logger.LogInformation("Saved Program {ProgramId} Calendar schedule. Draft: {IsBatchDraft}, VerNum: v{VerNum}, Committed {Count} rows.",
-            programId, isBatchDraft, targetHeader.VerNum, rowsCommitted);
+        _logger.LogInformation("Saved Program {ProgramId} Calendar schedule. Committed {Count} rows.", programId, rowsCommitted);
 
         return Result<int>.Success(rowsCommitted);
     }
@@ -837,16 +532,13 @@ public class CalendarService : ICalendarService
         Guid projectId,
         Guid? programId,
         IReadOnlyList<BlazorEnterprise.Core.Dtos.ProjectPhaseDto> phases,
-        Guid? revisionHeaderId = null,
-        bool isBatchDraft = false,
-        string? batchRevisionName = null,
         CancellationToken ct = default)
     {
         await using var context = await _dbFactory.CreateDbContextAsync(ct);
 
         if (context.Database.CurrentTransaction != null)
         {
-            return await ExecuteSaveProjectCalendarScheduleAsync(context, tenantId, projectId, programId, phases, revisionHeaderId, isBatchDraft, batchRevisionName, ct);
+            return await ExecuteSaveProjectCalendarScheduleAsync(context, tenantId, projectId, programId, phases, ct);
         }
 
         var strategy = context.Database.CreateExecutionStrategy();
@@ -855,7 +547,7 @@ public class CalendarService : ICalendarService
             await using var transaction = await context.Database.BeginTransactionAsync(ct);
             try
             {
-                var result = await ExecuteSaveProjectCalendarScheduleAsync(context, tenantId, projectId, programId, phases, revisionHeaderId, isBatchDraft, batchRevisionName, ct);
+                var result = await ExecuteSaveProjectCalendarScheduleAsync(context, tenantId, projectId, programId, phases, ct);
                 if (result.Succeeded)
                 {
                     await transaction.CommitAsync(ct);
@@ -881,9 +573,6 @@ public class CalendarService : ICalendarService
         Guid projectId,
         Guid? programId,
         IReadOnlyList<BlazorEnterprise.Core.Dtos.ProjectPhaseDto> phases,
-        Guid? revisionHeaderId,
-        bool isBatchDraft,
-        string? batchRevisionName,
         CancellationToken ct)
     {
         var actingUser = !string.IsNullOrWhiteSpace(_currentUser.Email) ? _currentUser.Email : _currentUser.UserId ?? "system@local";
@@ -896,69 +585,10 @@ public class CalendarService : ICalendarService
             resolvedProgramId = proj?.ProgramId ?? Guid.Empty;
         }
 
-        RevisionHeaderEntity targetHeader;
-        if (isBatchDraft)
-        {
-            targetHeader = await _revisionService.CreateDraftAsync(
-                scopeLevel: TaskLevelEnum.Project,
-                featureType: VersionedFeatureTypeEnum.ProjectCalendar,
-                revisionName: batchRevisionName ?? $"Batch Import - {now:yyyy-MM-dd HH:mm}",
-                sourceRevisionHeaderId: revisionHeaderId,
-                programId: resolvedProgramId,
-                projectId: projectId,
-                isBatch: true,
-                cancellationToken: ct);
-        }
-        else if (revisionHeaderId.HasValue && revisionHeaderId.Value != Guid.Empty)
-        {
-            var header = await context.RevisionHeaders.FirstOrDefaultAsync(r => r.Id == revisionHeaderId.Value && r.TenantId == tenantId, ct);
-            if (header == null)
-            {
-                return Result<int>.Failure($"Revision header '{revisionHeaderId.Value}' was not found.");
-            }
-            targetHeader = header;
-        }
-        else
-        {
-            var activeHeader = await context.RevisionHeaders.FirstOrDefaultAsync(
-                r => r.TenantId == tenantId && r.ScopeLevel == TaskLevelEnum.Project &&
-                     r.FeatureType == VersionedFeatureTypeEnum.ProjectCalendar && r.ProjectId == projectId &&
-                     (r.Status == RevisionStatusEnum.Active || r.Status == RevisionStatusEnum.Draft) && !r.IsDeleted, ct);
-
-            if (activeHeader == null)
-            {
-                activeHeader = new RevisionHeaderEntity
-                {
-                    Id = Guid.CreateVersion7(),
-                    TenantId = tenantId,
-                    ScopeLevel = TaskLevelEnum.Project,
-                    FeatureType = VersionedFeatureTypeEnum.ProjectCalendar,
-                    ProgramId = resolvedProgramId,
-                    ProjectId = projectId,
-                    VerNum = 1,
-                    RevisionName = "Initial Baseline",
-                    Status = RevisionStatusEnum.Active,
-                    ActivatedAtUtc = now,
-                    CreatorEmail = actingUser,
-                    ParentVerNum = -1,
-                    ParentRevisionHeaderId = Guid.Empty,
-                    Created = now,
-                    CreatedBy = actingUser,
-                    Updated = now,
-                    UpdatedBy = actingUser
-                };
-                context.RevisionHeaders.Add(activeHeader);
-                context.IsTransactionScopeCommitAuthorized = true; try { await context.SaveChangesAsync(ct); } finally { context.IsTransactionScopeCommitAuthorized = false; }
-            }
-            targetHeader = activeHeader;
-        }
-
         var existingRows = await context.Calendars
             .AsTracking()
             .Where(c => c.TenantId == tenantId && c.ProjectId == projectId && !c.IsDeleted)
             .ToListAsync(ct);
-
-        var activeBaselineRows = existingRows.Where(r => r.RevisionHeaderId == targetHeader.ParentRevisionHeaderId).ToList();
 
         var activePhaseIds = new HashSet<Guid>();
         var activeMilestoneIds = new HashSet<Guid>();
@@ -972,14 +602,7 @@ public class CalendarService : ICalendarService
                 activePhaseIds.Add(phaseId);
                 var phaseStatus = phase.Status.ToEnum(CalendarEntryStatusEnum.New);
 
-                var matchedActivePhase = activeBaselineRows.FirstOrDefault(r =>
-                    r.EntryType == CalendarEntryTypeEnum.Timeline &&
-                    string.Equals(r.Title, phase.Title, StringComparison.OrdinalIgnoreCase));
-
-                var phaseRelId = matchedActivePhase?.RelId ?? Guid.CreateVersion7();
-                var phaseParentRowId = matchedActivePhase?.Id ?? Guid.Empty;
-
-                var existingPhase = existingRows.FirstOrDefault(c => c.Id == phaseId && c.RevisionHeaderId == targetHeader.Id);
+                var existingPhase = existingRows.FirstOrDefault(c => c.Id == phaseId);
                 if (existingPhase != null)
                 {
                     existingPhase.Title = phase.Title;
@@ -998,10 +621,6 @@ public class CalendarService : ICalendarService
                         TenantId = tenantId,
                         ProjectId = projectId,
                         ProgramId = resolvedProgramId,
-                        RevisionHeaderId = targetHeader.Id,
-                        RelId = phaseRelId,
-                        VerNum = targetHeader.VerNum,
-                        ParentRowId = phaseParentRowId,
                         Title = phase.Title,
                         StartDate = phase.StartDate ?? now.Date,
                         EndDate = phase.EndDate,
@@ -1023,14 +642,7 @@ public class CalendarService : ICalendarService
                     activeMilestoneIds.Add(milestoneId);
                     var mStatus = m.Status.ToEnum(CalendarEntryStatusEnum.New);
 
-                    var matchedActiveMilestone = activeBaselineRows.FirstOrDefault(r =>
-                        r.EntryType == CalendarEntryTypeEnum.Milestone &&
-                        string.Equals(r.Title, m.Title, StringComparison.OrdinalIgnoreCase));
-
-                    var milestoneRelId = matchedActiveMilestone?.RelId ?? Guid.CreateVersion7();
-                    var milestoneParentRowId = matchedActiveMilestone?.Id ?? Guid.Empty;
-
-                    var existingMilestone = existingRows.FirstOrDefault(c => c.Id == milestoneId && c.RevisionHeaderId == targetHeader.Id);
+                    var existingMilestone = existingRows.FirstOrDefault(c => c.Id == milestoneId);
                     if (existingMilestone != null)
                     {
                         existingMilestone.ParentTimelineId = phaseId;
@@ -1051,10 +663,6 @@ public class CalendarService : ICalendarService
                             TenantId = tenantId,
                             ProjectId = projectId,
                             ProgramId = resolvedProgramId,
-                            RevisionHeaderId = targetHeader.Id,
-                            RelId = milestoneRelId,
-                            VerNum = targetHeader.VerNum,
-                            ParentRowId = milestoneParentRowId,
                             ParentTimelineId = phaseId,
                             Title = m.Title,
                             StartDate = m.StartDate ?? phase.StartDate ?? now.Date,
@@ -1075,30 +683,24 @@ public class CalendarService : ICalendarService
             }
         }
 
-        if (!isBatchDraft)
+        foreach (var entry in existingRows)
         {
-            var targetRevisionExisting = existingRows.Where(r => r.RevisionHeaderId == targetHeader.Id).ToList();
-            foreach (var entry in targetRevisionExisting)
+            if (entry.EntryType == CalendarEntryTypeEnum.Timeline && !activePhaseIds.Contains(entry.Id))
             {
-                if (entry.EntryType == CalendarEntryTypeEnum.Timeline && !activePhaseIds.Contains(entry.Id))
-                {
-                    entry.IsDeleted = true;
-                    entry.DeletedAtUtc = now;
-                    entry.DeletedBy = actingUser;
-                }
-                else if (entry.EntryType == CalendarEntryTypeEnum.Milestone && !activeMilestoneIds.Contains(entry.Id))
-                {
-                    entry.IsDeleted = true;
-                    entry.DeletedAtUtc = now;
-                    entry.DeletedBy = actingUser;
-                }
+                entry.IsDeleted = true;
+                entry.DeletedAtUtc = now;
+                entry.DeletedBy = actingUser;
+            }
+            else if (entry.EntryType == CalendarEntryTypeEnum.Milestone && !activeMilestoneIds.Contains(entry.Id))
+            {
+                entry.IsDeleted = true;
+                entry.DeletedAtUtc = now;
+                entry.DeletedBy = actingUser;
             }
         }
 
-
         context.IsTransactionScopeCommitAuthorized = true; try { await context.SaveChangesAsync(ct); } finally { context.IsTransactionScopeCommitAuthorized = false; }
-        _logger.LogInformation("Saved Project {ProjectId} Calendar schedule. Draft: {IsBatchDraft}, VerNum: v{VerNum}, Committed {Count} rows.",
-            projectId, isBatchDraft, targetHeader.VerNum, rowsCommitted);
+        _logger.LogInformation("Saved Project {ProjectId} Calendar schedule. Committed {Count} rows.", projectId, rowsCommitted);
 
         return Result<int>.Success(rowsCommitted);
     }

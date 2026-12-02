@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using Microsoft.AspNetCore.Components;
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Domain.Tenancy;
@@ -125,6 +126,7 @@ public partial class HomePage : ComponentBase, IDisposable
 
             // 1. Load Programs & Program Health Summary
             var programs = await ProgramService.GetProgramsAsync(tenantSlug);
+            if (!CurrentUser.IsAuthenticated_RegularTenant_User) return;
             _programs = programs.ToList();
 
             if (_programs.Count > 0)

@@ -63,16 +63,21 @@ public interface IEffectiveDatedEntity
     DateTime? EndDate { get; set; }
 }
 
+// [NEED-HUMAN-REVIEW]
 /// <summary>
-/// Enforces revision and version tracking on database records.
-/// Version numbers are managed via RevisionHeaderEntity.
-/// RelId identifies the logical business entity across versions/drafts.
-/// ParentRowId provides soft lineage back to the source version row (Guid.Empty for root/new records).
-/// AuditableEntityInterceptor validates that RelId and VerNum are strictly immutable after creation.
+/// Empty marker interface for entities that are versioned without carrying full scenario-draft properties.
+/// Mutually exclusive with <see cref="IUnversionedEntity"/> and <see cref="IVersionableEntity"/>.
 /// </summary>
 public interface IVersionedEntity
 {
-    Guid RevisionHeaderId { get; set; }
+}
+
+/// <summary>
+/// Marker interface for versionable entities participating in multi-draft scenario baselines.
+/// ParentRowId provides soft lineage back to the source version row (Guid.Empty for root/new records).
+/// </summary>
+public interface IVersionableEntity
+{
     Guid RelId { get; set; }
     int VerNum { get; set; }
     Guid ParentRowId { get; set; }
@@ -86,8 +91,8 @@ public interface IVersionedEntity
 
 /// <summary>
 /// Explicitly marks an entity as not subject to multi-draft scenario versioning.
-/// Mutually exclusive with <see cref="IVersionedEntity"/>.
-/// Every concrete entity in the system must implement either IVersionedEntity OR IUnversionedEntity.
+/// Mutually exclusive with <see cref="IVersionedEntity"/> and <see cref="IVersionableEntity"/>.
+/// Every concrete entity in the system must implement either IUnversionedEntity, IVersionedEntity, or IVersionableEntity.
 /// </summary>
 public interface IUnversionedEntity
 {
