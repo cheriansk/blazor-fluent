@@ -183,7 +183,7 @@ Every file import batch MUST follow this exact end-to-end design and runtime lif
    - **Never** extract `.zip` archives or parse file contents during upload.
 3. **Stage 1 — Generic Raw Staging (`GenericTabularJsonBatchStager` in `BlazorEnterprise.Jobs`)**:
    - **Never create file-specific stagers.** All formats (`.xlsx`, `.csv`, `.txt`, `.docx`, `.zip`) use `GenericTabularJsonBatchStager`.
-   - Keep `staging.StagedImports` compact:
+   - Keep `staging.StagedFileImports` compact:
      - `.xlsx`: 1 row per Excel sheet.
      - `.txt` / `.csv`: 1 row per file (`{"Lines": [...]}` without delimiter splitting).
      - `.docx`: 1 row per file (`{"Paragraphs": [...], "Tables": [...]}`).

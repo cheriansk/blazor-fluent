@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using BlazorEnterprise.Core.Contracts;
@@ -84,7 +85,7 @@ public sealed partial class DocumentParsingService : IDocumentParsingService
         var paragraphs = new List<string>();
         var sections = new List<Dictionary<string, string>>();
 
-        var stagedRow = await db.StagedImports
+        var stagedRow = await db.StagedFileImports
             .AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.ImportFileId == importFileId)
             .OrderBy(s => s.ChunkIndex)

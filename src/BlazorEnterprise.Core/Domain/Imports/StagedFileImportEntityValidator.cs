@@ -1,14 +1,15 @@
+// [NEED-HUMAN-REVIEW]
 using FluentValidation;
 
 namespace BlazorEnterprise.Core.Domain.Imports;
 
 /// <summary>
-/// Tier 2 Entity Invariant Validator for StagedImportEntity ('staging.StagedImports').
+/// Tier 2 Entity Invariant Validator for StagedFileImportEntity ('staging.StagedFileImports').
 /// Enforces fail-closed database constraints prior to SaveChangesAsync.
 /// </summary>
-public class StagedImportEntityValidator : AbstractValidator<StagedImportEntity>
+public class StagedFileImportEntityValidator : AbstractValidator<StagedFileImportEntity>
 {
-    public StagedImportEntityValidator()
+    public StagedFileImportEntityValidator()
     {
         RuleFor(x => x.ImportFileId)
             .NotEmpty().WithMessage("Staged import chunk must reference a parent ImportFileId.");

@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using System.Reflection;
 using BlazorEnterprise.Core.Domain.Auditing;
 using BlazorEnterprise.Core.Domain.Base;
@@ -89,7 +90,7 @@ public class DeletionLifecycleTests
 
     [Theory]
     [InlineData(typeof(KnowledgeArticleReviewerEntity))]
-    [InlineData(typeof(StagedImportEntity))]
+    [InlineData(typeof(StagedFileImportEntity))]
     public void Graph_Links_And_Staging_Records_Must_Only_Implement_IHardDeletableEntity(Type entityType)
     {
         typeof(IHardDeletableEntity).IsAssignableFrom(entityType).Should().BeTrue();

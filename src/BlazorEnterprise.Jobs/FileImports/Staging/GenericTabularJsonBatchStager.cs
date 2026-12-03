@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+// [NEED-HUMAN-REVIEW]
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -19,7 +20,7 @@ namespace BlazorEnterprise.Jobs.FileImports.Staging;
 
 /// <summary>
 /// Generic config-driven batch stager ('generic-json') that streams Excel (.xlsx), CSV, space-delimited text, or XML,
-/// validates against FileTemplateConfig rules, and stages 1,000-row high-density canonical JSON chunks into 'staging.StagedImports'.
+/// validates against FileTemplateConfig rules, and stages 1,000-row high-density canonical JSON chunks into 'staging.StagedFileImports'.
 /// </summary>
 public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
 {
@@ -299,18 +300,18 @@ public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
                 return Result<int>.Failure(file.ErrorMessage);
             }
 
-            // Stage into 'staging.StagedImports' in chunks of ChunkSize (1,000 rows default)
+            // Stage into 'staging.StagedFileImports' in chunks of ChunkSize (1,000 rows default)
             file.Status = ImportStatusEnum.Staging;
             file.StepStage = "Stage";
             _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
 
             // Remove any prior uncommitted staged chunks for idempotency
-            var existingChunks = await _dbContext.StagedImports
+            var existingChunks = await _dbContext.StagedFileImports
                 .Where(s => s.ImportFileId == file.Id)
                 .ToListAsync(ct);
             if (existingChunks.Count > 0)
             {
-                _dbContext.StagedImports.RemoveRange(existingChunks);
+                _dbContext.StagedFileImports.RemoveRange(existingChunks);
                 _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
             }
 
@@ -331,7 +332,7 @@ public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
 
                 var payloadJson = JsonSerializer.Serialize(payload, JsonDefaults.StandardOptions);
 
-                var stagedEntity = new StagedImportEntity
+                var stagedEntity = new StagedFileImportEntity
                 {
                     Id = Guid.CreateVersion7(),
                     TenantId = file.TenantId,
@@ -349,7 +350,7 @@ public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
                     PayloadJson = payloadJson
                 };
 
-                _dbContext.StagedImports.Add(stagedEntity);
+                _dbContext.StagedFileImports.Add(stagedEntity);
             }
 
             _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
@@ -364,7 +365,7 @@ public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
             _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
 
             _logger.LogInformation(
-                "Successfully staged {RowCount} rows across {ChunkCount} canonical JSON chunk(s) into staging.StagedImports for FileId={FileId}.",
+                "Successfully staged {RowCount} rows across {ChunkCount} canonical JSON chunk(s) into staging.StagedFileImports for FileId={FileId}.",
                 totalStagedRows, stagedChunksToPersist.Count, file.Id);
 
             return Result<int>.Success(totalStagedRows);
@@ -856,7 +857,7 @@ public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
             payloadJson = JsonSerializer.Serialize(new { Paragraphs = paragraphs, Tables = tables });
         }
 
-        var staged = new StagedImportEntity
+        var staged = new StagedFileImportEntity
         {
             TenantId = file.TenantId,
             ProjectId = file.ProjectId,
@@ -873,7 +874,7 @@ public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
             PayloadJson = payloadJson
         };
 
-        dbContext.StagedImports.Add(staged);
+        dbContext.StagedFileImports.Add(staged);
         file.Status = ImportStatusEnum.Staging;
         file.StepStage = "Stage";
 
@@ -1005,7 +1006,7 @@ public sealed class GenericTabularJsonBatchStager : ICanonicalBatchStager
             }
 
             stagedCount++;
-            dbContext.StagedImports.Add(new StagedImportEntity
+            dbContext.StagedFileImports.Add(new StagedFileImportEntity
             {
                 TenantId = file.TenantId,
                 ProjectId = file.ProjectId,

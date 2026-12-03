@@ -1,3 +1,4 @@
+# [NEED-HUMAN-REVIEW]
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
@@ -84,7 +85,10 @@ param(
     [switch]$KeepStaging,
 
     [Parameter(Mandatory = $false)]
-    [switch]$DryRun
+    [switch]$DryRun,
+
+    [Parameter(Mandatory = $false, HelpMessage = "Generate the delta report without advancing the saved baseline snapshot")]
+    [switch]$NoBaselineUpdate
 )
 
 $ErrorActionPreference = "Stop"
@@ -196,7 +200,161 @@ if (Test-Path $stagingDir) {
 Write-Host "==> Creating fresh staging directory..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null
 
-$excludeFolders = @(".git", ".vs", ".template-staging", "bin", "obj", "artifacts", "TestResults", "dist", "node_modules")
+$excludeFolders = @(".git", ".vs", ".template-staging", ".template-sync-state", "bin", "obj", "artifacts", "TestResults", "dist", "node_modules")
+
+# --- 7b. Base-Template SHA-256 Baseline Snapshot & Delta Report ---
+$syncStateDir = Join-Path $TemplateFolder ".template-sync-state"
+if (-not (Test-Path $syncStateDir)) {
+    New-Item -ItemType Directory -Path $syncStateDir -Force | Out-Null
+}
+
+$safeDownstreamKey = ($DownstreamName -replace '[^a-zA-Z0-9_\-]', '_')
+$baselinePath = Join-Path $syncStateDir "baseline-$safeDownstreamKey.json"
+$runTimestampUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+$fileStamp = (Get-Date).ToString("yyyyMMdd-HHmmss")
+
+Write-Host "==> Scanning base template files for SHA-256 delta report..." -ForegroundColor Cyan
+$currentBaseHashes = [ordered]@{}
+$baseFiles = Get-ChildItem -Path $TemplateFolder -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object {
+    $rel = $_.FullName.Substring($TemplateFolder.Length + 1)
+    $segments = $rel -split '[\\/]'
+    $excluded = $false
+    foreach ($seg in $segments) {
+        if ($excludeFolders -contains $seg) { $excluded = $true; break }
+    }
+    -not $excluded
+}
+
+$shaBase = [System.Security.Cryptography.SHA256]::Create()
+foreach ($bf in $baseFiles) {
+    $rel = $bf.FullName.Substring($TemplateFolder.Length + 1)
+    $bytes = [System.IO.File]::ReadAllBytes($bf.FullName)
+    $currentBaseHashes[$rel] = [System.BitConverter]::ToString($shaBase.ComputeHash($bytes)).Replace("-", "")
+}
+$shaBase.Dispose()
+
+$previousBaseHashes = @{}
+$previousRunAtUtc = "None (First Run)"
+$isFirstBaseline = $true
+
+if (Test-Path $baselinePath) {
+    try {
+        $prevJson = Get-Content -Path $baselinePath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($prevJson.runAtUtc) { $previousRunAtUtc = $prevJson.runAtUtc }
+        if ($prevJson.files) {
+            foreach ($p in $prevJson.files.PSObject.Properties) {
+                $previousBaseHashes[$p.Name] = [string]$p.Value
+            }
+            $isFirstBaseline = $false
+        }
+    } catch {
+        Write-Host "  WARNING: Could not parse prior baseline '$baselinePath'. Treating as first run." -ForegroundColor Yellow
+    }
+}
+
+$baseAdded = [System.Collections.Generic.List[string]]::new()
+$baseModified = [System.Collections.Generic.List[string]]::new()
+$baseDeleted = [System.Collections.Generic.List[string]]::new()
+
+if ($isFirstBaseline) {
+    foreach ($k in $currentBaseHashes.Keys) { $baseAdded.Add($k) }
+} else {
+    foreach ($k in $currentBaseHashes.Keys) {
+        if (-not $previousBaseHashes.ContainsKey($k)) {
+            $baseAdded.Add($k)
+        } elseif ($previousBaseHashes[$k] -ne $currentBaseHashes[$k]) {
+            $baseModified.Add($k)
+        }
+    }
+    foreach ($k in $previousBaseHashes.Keys) {
+        if (-not $currentBaseHashes.ContainsKey($k)) {
+            $baseDeleted.Add($k)
+        }
+    }
+}
+
+function Get-TranslatedRelativePath([string]$relPath, [string]$oldBrand, [string]$newBrand) {
+    if ([string]::IsNullOrWhiteSpace($oldBrand) -or [string]::IsNullOrWhiteSpace($newBrand) -or $oldBrand -eq $newBrand) {
+        return $relPath
+    }
+    return $relPath.Replace($oldBrand, $newBrand)
+}
+
+$reportLines = [System.Collections.Generic.List[string]]::new()
+$reportLines.Add("# Upstream Base Template Delta Report ($TemplateName -> $DownstreamName)")
+$reportLines.Add("")
+$reportLines.Add("- **Current Run (UTC)**: $runTimestampUtc")
+$reportLines.Add("- **Previous Baseline (UTC)**: $previousRunAtUtc")
+$reportLines.Add("- **Base Template**: ``$TemplateFolder``")
+$reportLines.Add("- **Downstream Target**: ``$DownstreamFolder``")
+$reportLines.Add("- **Staging Mirror**: ``$stagingDir``")
+$reportLines.Add("")
+$reportLines.Add("## Summary")
+$reportLines.Add("| Category | Count |")
+$reportLines.Add("| :--- | :---: |")
+$reportLines.Add("| Added in Base Template | $($baseAdded.Count) |")
+$reportLines.Add("| Modified in Base Template | $($baseModified.Count) |")
+$reportLines.Add("| Deleted from Base Template | $($baseDeleted.Count) |")
+$reportLines.Add("")
+
+if ($baseModified.Count -gt 0) {
+    $reportLines.Add("## Modified in Base Template ($($baseModified.Count))")
+    $reportLines.Add("| Base Template Path | Translated Downstream Path |")
+    $reportLines.Add("| :--- | :--- |")
+    foreach ($p in ($baseModified | Sort-Object)) {
+        $tp = Get-TranslatedRelativePath $p $TemplateName $DownstreamName
+        $reportLines.Add("| ``$p`` | ``$tp`` |")
+    }
+    $reportLines.Add("")
+}
+
+if ($baseAdded.Count -gt 0) {
+    $reportLines.Add("## Added in Base Template ($($baseAdded.Count))")
+    $reportLines.Add("| Base Template Path | Translated Downstream Path |")
+    $reportLines.Add("| :--- | :--- |")
+    foreach ($p in ($baseAdded | Sort-Object)) {
+        $tp = Get-TranslatedRelativePath $p $TemplateName $DownstreamName
+        $reportLines.Add("| ``$p`` | ``$tp`` |")
+    }
+    $reportLines.Add("")
+}
+
+if ($baseDeleted.Count -gt 0) {
+    $reportLines.Add("## Deleted from Base Template ($($baseDeleted.Count))")
+    $reportLines.Add("| Base Template Path | Translated Downstream Path |")
+    $reportLines.Add("| :--- | :--- |")
+    foreach ($p in ($baseDeleted | Sort-Object)) {
+        $tp = Get-TranslatedRelativePath $p $TemplateName $DownstreamName
+        $reportLines.Add("| ``$p`` | ``$tp`` |")
+    }
+    $reportLines.Add("")
+}
+
+$reportPath = Join-Path $syncStateDir "sync-report-$safeDownstreamKey-$fileStamp.md"
+$latestReportPath = Join-Path $syncStateDir "latest-sync-report-$safeDownstreamKey.md"
+$reportContent = ($reportLines -join "`r`n") + "`r`n"
+Set-Content -Path $reportPath -Value $reportContent -Encoding UTF8
+Set-Content -Path $latestReportPath -Value $reportContent -Encoding UTF8
+
+Write-Host "  Base Delta vs Last Run ($previousRunAtUtc):" -ForegroundColor Cyan
+Write-Host "    Added    : $($baseAdded.Count)" -ForegroundColor Green
+Write-Host "    Modified : $($baseModified.Count)" -ForegroundColor Yellow
+Write-Host "    Deleted  : $($baseDeleted.Count)" -ForegroundColor Red
+Write-Host "  Delta Report : $latestReportPath" -ForegroundColor White
+
+if (-not $DryRun -and -not $NoBaselineUpdate) {
+    $baselineObj = [ordered]@{
+        runAtUtc = $runTimestampUtc
+        templateName = $TemplateName
+        downstreamName = $DownstreamName
+        files = $currentBaseHashes
+    }
+    $baselineObj | ConvertTo-Json -Depth 4 | Set-Content -Path $baselinePath -Encoding UTF8
+    Write-Host "  Baseline Updated: $baselinePath" -ForegroundColor DarkGray
+} else {
+    Write-Host "  Baseline NOT updated (-DryRun or -NoBaselineUpdate specified)." -ForegroundColor DarkGray
+}
+Write-Host ""
 
 Write-Host "==> Copying template files to staging workspace..." -ForegroundColor Cyan
 $items = Get-ChildItem -Path $TemplateFolder -Force | Where-Object { $excludeFolders -notcontains $_.Name }
@@ -259,6 +417,10 @@ foreach ($sFile in $stagedFiles) {
 
     if ($stagedHash -eq $downstreamHash) {
         $unchangedFiles.Add($relPath)
+        # Align staged file timestamp with downstream file so Beyond Compare doesn't flag identical files as newer
+        try {
+            $sFile.LastWriteTimeUtc = (Get-Item -LiteralPath $downstreamFile).LastWriteTimeUtc
+        } catch { }
         continue
     }
 

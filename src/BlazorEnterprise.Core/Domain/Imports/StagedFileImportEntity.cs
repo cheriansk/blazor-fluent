@@ -1,13 +1,14 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Base;
 
 namespace BlazorEnterprise.Core.Domain.Imports;
 
 /// <summary>
-/// Universal staging table ('staging.StagedImports') storing normalized, high-density canonical JSON chunks
+/// Universal staging table ('staging.StagedFileImports') storing normalized, high-density canonical JSON chunks
 /// for ALL file import formats (Excel, CSV, TSV, space-delimited, XML, JSON).
 /// Eliminates the need for per-file-type staging tables and database migrations.
 /// </summary>
-public class StagedImportEntity : ProjectScopedEntity, IHardDeletableEntity, IUnversionedEntity
+public class StagedFileImportEntity : ProjectScopedEntity, IHardDeletableEntity, IUnversionedEntity
 {
     /// <summary>
     /// Shared batch identifier grouping all files uploaded together in the same session.

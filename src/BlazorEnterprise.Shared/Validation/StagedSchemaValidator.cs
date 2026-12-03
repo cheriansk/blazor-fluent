@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using System.Globalization;
 using System.Text.Json;
 using BlazorEnterprise.Shared.Models;
@@ -136,7 +137,7 @@ public static class StagedSchemaValidator
     }
 
     /// <summary>
-    /// Splits raw delimited text lines (e.g. from <c>{"Lines": [...]}</c> in <c>staging.StagedImports</c>)
+    /// Splits raw delimited text lines (e.g. from <c>{"Lines": [...]}</c> in <c>staging.StagedFileImports</c>)
     /// using <c>||</c>, <c>;</c>, <c>\t</c>, or <c>,</c> into headers and row dictionaries.
     /// </summary>
     public static DelimitedParseResult ParseDelimitedLines(

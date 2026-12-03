@@ -1,4 +1,4 @@
-﻿// [NEED-HUMAN-REVIEW]
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Versioning;
 using BlazorEnterprise.Core.Domain.Resources;
 using BlazorEnterprise.Core.Domain.Sprints;
@@ -206,7 +206,7 @@ public class AppDbContext : DbContext, IDataProtectionKeyContext
 
 
 
-    public DbSet<StagedImportEntity> StagedImports => Set<StagedImportEntity>();
+    public DbSet<StagedFileImportEntity> StagedFileImports => Set<StagedFileImportEntity>();
 
 
 

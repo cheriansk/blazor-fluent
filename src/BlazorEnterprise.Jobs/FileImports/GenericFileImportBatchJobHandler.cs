@@ -26,7 +26,7 @@ namespace BlazorEnterprise.Jobs.FileImports;
 /// Generic batch worker handling FileImportBatchJobEvent.
 /// Executes the Hybrid Canonical Batch Processing Pipeline:
 /// 1. Orders files by manifest DependsOn dependencies.
-/// 2. Stages validated rows into the universal staging.StagedImports table using ILocalBatchStagerResolver.
+/// 2. Stages validated rows into the universal staging.StagedFileImports table using ILocalBatchStagerResolver.
 /// 3. Compresses staged JSON chunks with Gzip and dispatches them to the stateless Cloud API (/api/v1/transforms/process-batch).
 /// 4. Enforces all-or-nothing atomicity and commits processed domain rows (including optional byte[] EncryptedPayloadBytes) to PostgreSQL.
 /// </summary>
@@ -243,7 +243,7 @@ public class GenericFileImportBatchJobHandler : IBatchJobHandler<FileImportBatch
         using var encryptedStream = await _blobStorageService.DownloadBlobAsync(file.BlobUri, ct);
         using var decryptedStream = await _encryptionService.DecryptStreamAsync(encryptedStream, file.TenantId.ToString(), ct);
 
-        // 2. Local Schema Validation & Universal JSON Staging (staging.StagedImports)
+        // 2. Local Schema Validation & Universal JSON Staging (staging.StagedFileImports)
         _logger.LogInformation(
             "Executing Hybrid Canonical Staging (Strategy='{Strategy}') for '{FileName}'",
             canonicalStager.StrategyName, file.OriginalFileName);
@@ -304,7 +304,7 @@ public class GenericFileImportBatchJobHandler : IBatchJobHandler<FileImportBatch
             SenderUserEmail: jobEvent.SenderUserEmail,
             ParentExecutionId: jobEvent.EventId), ct);
 
-        // 2b. Stage 2a handoff for ScanFindings (.docx): trigger AI/Document Parsing from staging.StagedImports
+        // 2b. Stage 2a handoff for ScanFindings (.docx): trigger AI/Document Parsing from staging.StagedFileImports
         if (file.FileType == ImportFileTypeEnum.ScanFindings)
         {
             await _eventPublisher.PublishAsync(new BlazorEnterprise.Core.Events.DocumentParsing.DocumentParsingJobEvent(
@@ -320,7 +320,7 @@ public class GenericFileImportBatchJobHandler : IBatchJobHandler<FileImportBatch
         }
 
         // 3. Dispatch Unprocessed Staged Chunks to Stateless Cloud API (All-or-Nothing Atomicity)
-        var stagedChunks = await _dbContext.StagedImports
+        var stagedChunks = await _dbContext.StagedFileImports
             .Where(s => s.TenantId == file.TenantId && s.ImportFileId == file.Id && !s.IsProcessed)
             .ToListAsync(ct);
 
@@ -474,7 +474,7 @@ public class GenericFileImportBatchJobHandler : IBatchJobHandler<FileImportBatch
             file.ValidationErrorsJson = JsonDefaults.ToJson(allCloudErrors);
             file.ProcessedAtUtc = DateTime.UtcNow;
             _dbContext.ImportFiles.Update(file);
-            _dbContext.StagedImports.UpdateRange(orderedChunks);
+            _dbContext.StagedFileImports.UpdateRange(orderedChunks);
             _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
 
             await _eventPublisher.PublishAsync(new FileProcessingCompletedJobEvent(
@@ -525,7 +525,7 @@ public class GenericFileImportBatchJobHandler : IBatchJobHandler<FileImportBatch
                 file.ErrorMessage = missingCommitterMsg;
                 file.ProcessedAtUtc = DateTime.UtcNow;
                 _dbContext.ImportFiles.Update(file);
-                _dbContext.StagedImports.UpdateRange(orderedChunks);
+                _dbContext.StagedFileImports.UpdateRange(orderedChunks);
                 _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
 
                 await SendNotificationAsync(file, "Commit Failed", missingCommitterMsg, NotificationSeverityEnum.Error, ct);
@@ -550,7 +550,7 @@ public class GenericFileImportBatchJobHandler : IBatchJobHandler<FileImportBatch
                 file.ErrorMessage = commitErrMsg;
                 file.ProcessedAtUtc = DateTime.UtcNow;
                 _dbContext.ImportFiles.Update(file);
-                _dbContext.StagedImports.UpdateRange(orderedChunks);
+                _dbContext.StagedFileImports.UpdateRange(orderedChunks);
                 _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
 
                 await _eventPublisher.PublishAsync(new FileProcessingCompletedJobEvent(
@@ -585,7 +585,7 @@ public class GenericFileImportBatchJobHandler : IBatchJobHandler<FileImportBatch
         file.ProcessedAtUtc = nowUtc;
 
         _dbContext.ImportFiles.Update(file);
-        _dbContext.StagedImports.UpdateRange(orderedChunks);
+        _dbContext.StagedFileImports.UpdateRange(orderedChunks);
         _dbContext.IsTransactionScopeCommitAuthorized = true; try { await _dbContext.SaveChangesAsync(ct); } finally { _dbContext.IsTransactionScopeCommitAuthorized = false; }
 
         await _eventPublisher.PublishAsync(new FileProcessingCompletedJobEvent(

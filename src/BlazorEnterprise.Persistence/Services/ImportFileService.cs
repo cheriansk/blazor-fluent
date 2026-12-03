@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+// [NEED-HUMAN-REVIEW]
+using System.Text.Json;
 using BlazorEnterprise.Shared.Models;
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Shared.DataListTypes;
@@ -352,7 +353,7 @@ public class ImportFileService : IImportFileService
         file.DeletedBy = _currentUser.Email ?? _currentUser.UserId;
 
         // Clean up staged tasks for this file directly via SQL without materializing entities into memory
-        await _context.StagedImports
+        await _context.StagedFileImports
             .Where(s => s.TenantId == tenantId && s.ProjectId == projectId && s.ImportFileId == importFileId)
             .ExecuteDeleteAsync(ct);
 

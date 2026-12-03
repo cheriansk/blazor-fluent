@@ -372,7 +372,7 @@ public partial class FileImportPage : ComponentBase, IDisposable
         try
         {
             await using var db = await DbFactory.CreateDbContextAsync();
-            var rows = await db.StagedImports
+            var rows = await db.StagedFileImports
                 .AsNoTracking()
                 .Where(s => s.ImportFileId == file.Id)
                 .OrderBy(s => s.ChunkIndex)
