@@ -27,7 +27,7 @@ public partial class StagedImportsPage : AuthorizedPageComponentBase
         try
         {
             await using var db = await DbFactory.CreateDbContextAsync();
-            var rows = await db.StagedImports
+            var rows = await db.StagedFileImports
                 .AsNoTracking()
                 .OrderByDescending(s => s.Created)
                 .Take(200)

@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using System.Text.Json.Serialization;
 using BlazorEnterprise.Shared.Models;
 
@@ -13,7 +14,7 @@ public sealed record StagedRowDto(
     [property: JsonPropertyName("d")] IReadOnlyDictionary<string, string?> D);
 
 /// <summary>
-/// High-density canonical JSON chunk stored in staging.StagedImports and transmitted to Cloud API.
+/// High-density canonical JSON chunk stored in staging.StagedFileImports and transmitted to Cloud API.
 /// Self-describing via HeaderMap (e.g., "c1" -> "Title").
 /// </summary>
 public sealed record CanonicalStagedChunkPayload(

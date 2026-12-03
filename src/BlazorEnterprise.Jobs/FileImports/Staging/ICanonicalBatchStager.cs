@@ -1,3 +1,4 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Imports;
 using BlazorEnterprise.Core.Dtos.Response;
 using BlazorEnterprise.Shared.Contracts.Engine.Transforms;
@@ -6,7 +7,7 @@ namespace BlazorEnterprise.Jobs.FileImports.Staging;
 
 /// <summary>
 /// Contract for pre-ingestion batch stagers that validate incoming streams locally
-/// and stage normalized high-density JSON chunks into 'staging.StagedImports'.
+/// and stage normalized high-density JSON chunks into 'staging.StagedFileImports'.
 /// </summary>
 public interface ICanonicalBatchStager
 {
@@ -16,7 +17,7 @@ public interface ICanonicalBatchStager
     string StrategyName { get; }
 
     /// <summary>
-    /// Streams, validates (fail-closed / all-or-nothing), and stages the file into 'staging.StagedImports' in chunks.
+    /// Streams, validates (fail-closed / all-or-nothing), and stages the file into 'staging.StagedFileImports' in chunks.
     /// Returns the total number of valid staged rows across all chunks.
     /// </summary>
     Task<Result<int>> ValidateAndStageCanonicalJsonAsync(

@@ -1,14 +1,15 @@
+// [NEED-HUMAN-REVIEW]
 using BlazorEnterprise.Core.Domain.Imports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace BlazorEnterprise.Persistence.Configurations.Imports;
 
-public class StagedImportEntityConfiguration : IEntityTypeConfiguration<StagedImportEntity>
+public class StagedFileImportEntityConfiguration : IEntityTypeConfiguration<StagedFileImportEntity>
 {
-    public void Configure(EntityTypeBuilder<StagedImportEntity> builder)
+    public void Configure(EntityTypeBuilder<StagedFileImportEntity> builder)
     {
-        builder.ToTable("StagedImports", "staging");
+        builder.ToTable("StagedFileImports", "staging");
 
         builder.HasKey(e => e.Id);
 
