@@ -61,11 +61,17 @@ public class VersioningServiceTests : IDisposable
         dbFactoryMock.Setup(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => new AppDbContext(options, mockTime.Object, mockTenant.Object, mockUser.Object));
 
+        var adapters = new IPersistenceVersionedEntityAdapter[]
+        {
+            new CalendarVersionedEntityAdapter(
+                new DefaultJsonEntityMatcher<CalendarEntity>(),
+                new DefaultJsonEntityCopier<CalendarEntity>())
+        };
+
         var service = new VersioningService(
             dbFactoryMock.Object,
             new JsonMergeProfileProvider(),
-            new DefaultJsonEntityMatcher<CalendarEntity>(),
-            new DefaultJsonEntityCopier<CalendarEntity>(),
+            adapters,
             mockUser.Object,
             mockTime.Object,
             NullLogger<VersioningService>.Instance);
@@ -164,5 +170,76 @@ public class VersioningServiceTests : IDisposable
         var header = await context.VersionedHeaders.AsNoTracking().FirstAsync(h => h.Id == draftResult.Data.Id);
         header.Status.Should().Be(VersionedHeaderStatusEnum.Finalized);
         header.RetentionUntilUtc.Should().Be(testTime.AddYears(4));
+    }
+
+    [Fact]
+    public async Task CompareVersionsAsync_BetweenTwoFinalizedVersions_DetectsAddedModifiedAndExportsMarkdown()
+    {
+        var (_, service, _) = CreateHarness();
+
+        var v1Rows = new List<DraftRowInputDto>
+        {
+            new()
+            {
+                EntityType = nameof(CalendarEntity),
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    Title = "Phase 1",
+                    EntryType = "Timeline",
+                    StartDate = "2026-01-01T00:00:00Z",
+                    EndDate = "2026-02-01T00:00:00Z",
+                    Status = "Scheduled"
+                })
+            }
+        };
+
+        var v1 = await service.CreateDraftAsync(
+            _tenantId, VersionedFeatureTypeEnum.ProgramCalendar, TaskLevelEnum.Program,
+            VersionedSourceEnum.FileImport, "Import v1", v1Rows, programId: _programId);
+        (await service.FinalizeDraftAsync(v1.Data!.Id, MergeModeEnum.OverwriteAll)).Succeeded.Should().BeTrue();
+
+        var v2Rows = new List<DraftRowInputDto>
+        {
+            new()
+            {
+                EntityType = nameof(CalendarEntity),
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    Title = "Phase 1",
+                    EntryType = "Timeline",
+                    StartDate = "2026-01-10T00:00:00Z",
+                    EndDate = "2026-02-01T00:00:00Z",
+                    Status = "Confirmed"
+                })
+            },
+            new()
+            {
+                EntityType = nameof(CalendarEntity),
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    Title = "Phase 2",
+                    EntryType = "Timeline",
+                    StartDate = "2026-03-01T00:00:00Z",
+                    EndDate = "2026-04-01T00:00:00Z",
+                    Status = "New"
+                })
+            }
+        };
+
+        var v2 = await service.CreateDraftAsync(
+            _tenantId, VersionedFeatureTypeEnum.ProgramCalendar, TaskLevelEnum.Program,
+            VersionedSourceEnum.FileImport, "Import v2", v2Rows, programId: _programId);
+        (await service.FinalizeDraftAsync(v2.Data!.Id, MergeModeEnum.OverwriteAll)).Succeeded.Should().BeTrue();
+
+        var comparison = await service.CompareVersionsAsync(v1.Data.Id, v2.Data.Id);
+        comparison.Succeeded.Should().BeTrue();
+        comparison.Data!.ModifiedCount.Should().Be(1);
+        comparison.Data.AddedCount.Should().Be(1);
+
+        var markdown = await service.ExportComparisonMarkdownAsync(v1.Data.Id, v2.Data.Id);
+        markdown.Succeeded.Should().BeTrue();
+        markdown.Data.Should().Contain("# Version Comparison Report");
+        markdown.Data.Should().Contain("Phase 1");
+        markdown.Data.Should().Contain("Phase 2");
     }
 }

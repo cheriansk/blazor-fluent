@@ -24,11 +24,18 @@ public partial class VersionedDraftReviewComp : ComponentBase
     [Parameter] public EventCallback OnDraftFinalized { get; set; }
 
     private VersionedHeaderSummaryDto? _openDraft;
+    private List<VersionedHeaderSummaryDto> _history = [];
     private List<VersionedRowDiffDto> _rowDiffs = [];
     private List<EditableCalendarDraftRow> _editableRows = [];
     private string _newDraftName = string.Empty;
     private bool _isBusy;
     private string? _errorMessage;
+
+    private bool _isCompareMode;
+    private Guid _leftCompareHeaderId;
+    private Guid _rightCompareHeaderId;
+    private VersionComparisonReportDto? _comparisonReport;
+    private string? _exportedMarkdown;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -41,6 +48,12 @@ public partial class VersionedDraftReviewComp : ComponentBase
         try
         {
             _errorMessage = null;
+            _history = (await VersioningService.GetDraftHistoryAsync(TenantContext.TenantId, FeatureType, ProgramId, ProjectId)).ToList();
+            if (_history.Count >= 2 && (_leftCompareHeaderId == Guid.Empty || _rightCompareHeaderId == Guid.Empty))
+            {
+                _rightCompareHeaderId = _history[0].Id;
+                _leftCompareHeaderId = _history[1].Id;
+            }
             _openDraft = await VersioningService.GetOpenDraftAsync(TenantContext.TenantId, FeatureType, ProgramId, ProjectId);
             if (_openDraft != null)
             {
@@ -211,6 +224,84 @@ public partial class VersionedDraftReviewComp : ComponentBase
             var corrId = CorrelationContext?.CorrelationId ?? "unknown";
             Logger.LogError(ex, "Failed to discard draft {HeaderId}. CorrelationId: {CorrelationId}", _openDraft.Id, corrId);
             _errorMessage = $"Unable to discard draft. Please try again or share Reference ID: {corrId} with your administrator.";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private void SwitchToDraftMode()
+    {
+        _isCompareMode = false;
+        _exportedMarkdown = null;
+    }
+
+    private void SwitchToCompareMode()
+    {
+        _isCompareMode = true;
+    }
+
+    private void OnLeftVersionChanged(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id)) _leftCompareHeaderId = id;
+    }
+
+    private void OnRightVersionChanged(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id)) _rightCompareHeaderId = id;
+    }
+
+    private async Task RunVersionComparisonAsync()
+    {
+        if (_leftCompareHeaderId == Guid.Empty || _rightCompareHeaderId == Guid.Empty || _isBusy) return;
+        _isBusy = true;
+        _errorMessage = null;
+        _exportedMarkdown = null;
+        try
+        {
+            var result = await VersioningService.CompareVersionsAsync(_leftCompareHeaderId, _rightCompareHeaderId);
+            if (!result.Succeeded)
+            {
+                _errorMessage = result.Errors.FirstOrDefault() ?? "Unable to compare versions.";
+                return;
+            }
+            _comparisonReport = result.Data;
+        }
+        catch (Exception ex)
+        {
+            var corrId = CorrelationContext?.CorrelationId ?? "unknown";
+            Logger.LogError(ex, "Failed to compare versions {Left} vs {Right}. CorrelationId: {CorrelationId}", _leftCompareHeaderId, _rightCompareHeaderId, corrId);
+            _errorMessage = $"Unable to compare versions. Reference ID: {corrId}";
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task GenerateMarkdownReportAsync()
+    {
+        if (_leftCompareHeaderId == Guid.Empty || _rightCompareHeaderId == Guid.Empty || _isBusy) return;
+        _isBusy = true;
+        _errorMessage = null;
+        try
+        {
+            var result = await VersioningService.ExportComparisonMarkdownAsync(_leftCompareHeaderId, _rightCompareHeaderId);
+            if (result.Succeeded)
+            {
+                _exportedMarkdown = result.Data;
+            }
+            else
+            {
+                _errorMessage = result.Errors.FirstOrDefault() ?? "Unable to generate report.";
+            }
+        }
+        catch (Exception ex)
+        {
+            var corrId = CorrelationContext?.CorrelationId ?? "unknown";
+            Logger.LogError(ex, "Failed to export comparison report. CorrelationId: {CorrelationId}", corrId);
+            _errorMessage = $"Unable to generate report. Reference ID: {corrId}";
         }
         finally
         {

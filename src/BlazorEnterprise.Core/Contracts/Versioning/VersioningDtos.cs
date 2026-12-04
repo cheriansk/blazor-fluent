@@ -77,3 +77,17 @@ public sealed class DraftRowInputDto
     public string EntityType { get; set; } = string.Empty;
     public string PayloadJson { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Comparison report between any two VersionedHeaderEntity snapshots (e.g., v1 vs v3, or Last Finalized vs Open Draft).
+/// </summary>
+public sealed class VersionComparisonReportDto
+{
+    public VersionedHeaderSummaryDto LeftHeader { get; set; } = new();
+    public VersionedHeaderSummaryDto RightHeader { get; set; } = new();
+    public int AddedCount { get; set; }
+    public int ModifiedCount { get; set; }
+    public int UnchangedCount { get; set; }
+    public int MissingCount { get; set; }
+    public List<VersionedRowDiffDto> RowDiffs { get; set; } = [];
+}
