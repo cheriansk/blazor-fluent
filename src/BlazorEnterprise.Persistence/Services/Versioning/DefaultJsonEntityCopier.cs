@@ -9,7 +9,7 @@ using BlazorEnterprise.Shared.DataListTypes;
 namespace BlazorEnterprise.Persistence.Services.Versioning;
 
 /// <summary>
-/// Default Guidewire-style Copier driven by JSON profile <c>compareAndOverwrite</c> (fail-closed allowlist).
+/// Default Copier driven by JSON profile <c>compareAndOverwrite</c> (fail-closed allowlist).
 /// Any property not in <c>compareAndOverwrite</c> is automatically ignored.
 /// </summary>
 public class DefaultJsonEntityCopier<TDomain> : IEntityCopier<TDomain>

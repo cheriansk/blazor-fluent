@@ -8,7 +8,7 @@ using BlazorEnterprise.Core.Domain.Base;
 namespace BlazorEnterprise.Persistence.Services.Versioning;
 
 /// <summary>
-/// Default Guidewire-style Matcher driven by JSON profile <c>matchKeys</c>.
+/// Default Matcher driven by JSON profile <c>matchKeys</c>.
 /// Compares each key property on <typeparamref name="TDomain"/> against the draft JSON payload.
 /// </summary>
 public class DefaultJsonEntityMatcher<TDomain> : IEntityMatcher<TDomain>

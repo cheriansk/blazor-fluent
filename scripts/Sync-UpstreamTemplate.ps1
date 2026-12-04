@@ -433,21 +433,6 @@ foreach ($sFile in $stagedFiles) {
     }
 }
 
-Write-Host "  Identical Files                   : $($unchangedFiles.Count)" -ForegroundColor Green
-Write-Host "  New Upstream Template Files       : $($newTemplateFiles.Count)" -ForegroundColor Cyan
-Write-Host "  Updated Safe Base Files           : $($updatedBaseFiles.Count)" -ForegroundColor Yellow
-Write-Host "  Protected [BaseModification] Files : $($protectedModifiedFiles.Count)" -ForegroundColor Magenta
-Write-Host ""
-
-if ($protectedModifiedFiles.Count -gt 0) {
-    Write-Host "  The following files have downstream [BaseModification] annotations:" -ForegroundColor Magenta
-    foreach ($pmf in $protectedModifiedFiles) {
-        Write-Host "    - $pmf" -ForegroundColor Magenta
-    }
-    Write-Host "  These files will NEVER be automatically overwritten to protect custom code." -ForegroundColor DarkGray
-    Write-Host ""
-}
-
 # --- 10. Execute Selected Mode ---
 switch ($Mode) {
     { $_ -in @("Compare", "BeyondCompare") } {
@@ -590,3 +575,44 @@ switch ($Mode) {
         }
     }
 }
+
+# --- 11. Final Base-Template Change Summary (Added / Deleted / Changed) ---
+Write-Host ""
+Write-Host "================================================================================" -ForegroundColor Cyan
+Write-Host "  BASE TEMPLATE CHANGE SUMMARY (vs. $previousRunAtUtc)" -ForegroundColor Cyan
+Write-Host "================================================================================" -ForegroundColor Cyan
+Write-Host "  Added   : $($baseAdded.Count)" -ForegroundColor Green
+Write-Host "  Deleted : $($baseDeleted.Count)" -ForegroundColor Red
+Write-Host "  Changed : $($baseModified.Count)" -ForegroundColor Yellow
+Write-Host "  Report  : $latestReportPath" -ForegroundColor DarkGray
+Write-Host ""
+
+Write-Host "=== ADDED ($($baseAdded.Count)) ===" -ForegroundColor Green
+if ($baseAdded.Count -eq 0) {
+    Write-Host "  (none)" -ForegroundColor DarkGray
+} else {
+    foreach ($p in ($baseAdded | Sort-Object)) {
+        Write-Host "  $(Join-Path $TemplateFolder $p)" -ForegroundColor Green
+    }
+}
+Write-Host ""
+
+Write-Host "=== DELETED ($($baseDeleted.Count)) ===" -ForegroundColor Red
+if ($baseDeleted.Count -eq 0) {
+    Write-Host "  (none)" -ForegroundColor DarkGray
+} else {
+    foreach ($p in ($baseDeleted | Sort-Object)) {
+        Write-Host "  $(Join-Path $TemplateFolder $p)" -ForegroundColor Red
+    }
+}
+Write-Host ""
+
+Write-Host "=== CHANGED ($($baseModified.Count)) ===" -ForegroundColor Yellow
+if ($baseModified.Count -eq 0) {
+    Write-Host "  (none)" -ForegroundColor DarkGray
+} else {
+    foreach ($p in ($baseModified | Sort-Object)) {
+        Write-Host "  $(Join-Path $TemplateFolder $p)" -ForegroundColor Yellow
+    }
+}
+Write-Host ""

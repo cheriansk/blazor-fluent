@@ -6,7 +6,7 @@ using BlazorEnterprise.Shared.DataListTypes;
 namespace BlazorEnterprise.Core.Contracts.Versioning;
 
 /// <summary>
-/// Guidewire-style Copier contract: computes field-level diffs and selectively copies approved fields
+/// Copier contract: computes field-level diffs and selectively copies approved fields
 /// from a draft payload into a live domain entity based on the entity's allowlist merge profile.
 /// </summary>
 public interface IEntityCopier<in TDomain> where TDomain : BaseEntity, IVersionedEntity
