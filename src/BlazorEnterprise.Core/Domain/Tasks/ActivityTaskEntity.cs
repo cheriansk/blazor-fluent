@@ -5,6 +5,6 @@ namespace BlazorEnterprise.Core.Domain.Tasks;
 /// or work item that needs completion with associated action items.
 /// Mapped via EF Core TPC to table 'tasks.ActivityTasks'.
 /// </summary>
-public class ActivityTaskEntity : TaskEntity
+public class ActivityTaskEntity : TaskEntity, BlazorEnterprise.Core.Domain.Base.IUnversionedEntity
 {
 }

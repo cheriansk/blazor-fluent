@@ -12,7 +12,7 @@ namespace BlazorEnterprise.Core.Domain.Tasks;
 /// Subtasks and WorkDependencies are strictly excluded from having deliverables.
 /// Mapped via EF Core to physical table 'tasks.Deliverables'.
 /// </summary>
-public class DeliverableEntity : BaseTaskEntity, IMilestoneLinkedEntity
+public class DeliverableEntity : BaseTaskEntity, IMilestoneLinkedEntity, IUnversionedEntity
 {
     /// <summary>
     /// Classification of the parent work item holding this deliverable (Task, Risk, Issue, Assumption, CalendarGate, Workflow).

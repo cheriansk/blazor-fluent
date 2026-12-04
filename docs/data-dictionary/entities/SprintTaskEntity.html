@@ -133,9 +133,6 @@ classDiagram
     class ISoftDeletableEntity {
         <<interface>>
     }
-    class IUnversionedEntity {
-        <<interface>>
-    }
     class ProgramScopedEntity {
         <<abstract>>
     }
@@ -157,7 +154,6 @@ classDiagram
     IMilestoneLinkedEntity <|.. TaskEntity : implements
     IScheduledWorkEntity <|.. BaseTaskEntity : implements
     ISoftDeletableEntity <|.. BaseTaskEntity : implements
-    IUnversionedEntity <|.. BaseTaskEntity : implements
     ProgramScopedEntity <|-- ProjectScopedEntity : extends
     ProjectScopedEntity <|-- BaseTaskEntity : extends
     TaskEntity <|-- SprintTaskEntity : extends

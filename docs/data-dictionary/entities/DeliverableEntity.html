@@ -9,6 +9,7 @@
 <span class="badge badge-tenant" title="Database Table Name">Table: DeliverableEntity</span>
 <a class="badge badge-base" href="BaseTaskEntity.html">Base: BaseTaskEntity</a>
 <a class="badge badge-base" style="background:#004b50;" href="IMilestoneLinkedEntity.html">Implements: IMilestoneLinkedEntity</a>
+<a class="badge badge-base" style="background:#004b50;" href="IUnversionedEntity.html">Implements: IUnversionedEntity</a>
 </div></div>
 <div style="display:flex; gap:8px;">
 <a href="../diagram.html" class="nav-tab active" style="display:inline-block; background:var(--primary); color:#fff; padding:6px 12px; border-radius:4px; text-decoration:none; font-weight:600; font-size:12px;">🗺️ Full ER Diagram &rarr;</a>
@@ -44,8 +45,11 @@ erDiagram
     }
     IMilestoneLinkedEntity {
     }
+    IUnversionedEntity {
+    }
     BaseTaskEntity ||--|| DeliverableEntity : "extends"
     IMilestoneLinkedEntity ||--o{ DeliverableEntity : "implements"
+    IUnversionedEntity ||--o{ DeliverableEntity : "implements"
 </pre></div>
 </div>
 <div class="card">
@@ -169,7 +173,7 @@ classDiagram
     IMilestoneLinkedEntity <|.. DeliverableEntity : implements
     IScheduledWorkEntity <|.. BaseTaskEntity : implements
     ISoftDeletableEntity <|.. BaseTaskEntity : implements
-    IUnversionedEntity <|.. BaseTaskEntity : implements
+    IUnversionedEntity <|.. DeliverableEntity : implements
     ProgramScopedEntity <|-- ProjectScopedEntity : extends
     ProjectScopedEntity <|-- BaseTaskEntity : extends
     TenantScopedEntity <|-- ProgramScopedEntity : extends
@@ -179,6 +183,7 @@ mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose"
 const activeEntityRels = [
     { parent: 'BaseTaskEntity', child: 'DeliverableEntity', label: 'extends' },
     { parent: 'IMilestoneLinkedEntity', child: 'DeliverableEntity', label: 'implements' },
+    { parent: 'IUnversionedEntity', child: 'DeliverableEntity', label: 'implements' },
 ];
 const entityLookup = {
     'AuditRecordEntity': 'AuditRecordEntity.html',

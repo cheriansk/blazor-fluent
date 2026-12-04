@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+﻿// [NEED-HUMAN-REVIEW]
+using System.ComponentModel.DataAnnotations.Schema;
 using BlazorEnterprise.Shared.DataListTypes;
 using BlazorEnterprise.Shared.Extensions;
 using BlazorEnterprise.Core.Domain.Base;
@@ -11,7 +12,7 @@ namespace BlazorEnterprise.Core.Domain.Tasks;
 /// Implements <see cref="IScheduledWorkEntity"/> for baseline vs. actual schedule tracking.
 /// Implements <see cref="ISoftDeletableEntity"/> for forensic auditability.
 /// </summary>
-public abstract class BaseTaskEntity : ProjectScopedEntity, IScheduledWorkEntity, ISoftDeletableEntity, IUnversionedEntity
+public abstract class BaseTaskEntity : ProjectScopedEntity, IScheduledWorkEntity, ISoftDeletableEntity
 {
     
     /// <summary>
