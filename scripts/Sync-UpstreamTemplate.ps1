@@ -267,7 +267,7 @@ if ($isFirstBaseline) {
         }
     }
     foreach ($k in $previousBaseHashes.Keys) {
-        if (-not $currentBaseHashes.ContainsKey($k)) {
+        if (-not $currentBaseHashes.Contains($k)) {
             $baseDeleted.Add($k)
         }
     }

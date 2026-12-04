@@ -11,7 +11,98 @@
     </CskMessageBar>
 }
 
-@if (_openDraft == null)
+@if (_history.Count >= 2)
+{
+    <div class="draft-mode-bar">
+        <CskButton Variant="@(_isCompareMode ? CskButtonVariant.Outlined : CskButtonVariant.Filled)" OnClick="SwitchToDraftMode">
+            Draft &amp; Apply
+        </CskButton>
+        <CskButton Variant="@(_isCompareMode ? CskButtonVariant.Filled : CskButtonVariant.Outlined)" OnClick="SwitchToCompareMode">
+            Compare Versions (@_history.Count)
+        </CskButton>
+    </div>
+}
+
+@if (_isCompareMode)
+{
+    <CskCard Title="Compare Any Two Versions">
+        <div class="draft-compare-controls">
+            <select class="draft-version-select" value="@_leftCompareHeaderId" @onchange="OnLeftVersionChanged">
+                @foreach (var h in _history)
+                {
+                    <option value="@h.Id">v@h.VerNum — @h.Name (@h.Status)</option>
+                }
+            </select>
+            <span>vs</span>
+            <select class="draft-version-select" value="@_rightCompareHeaderId" @onchange="OnRightVersionChanged">
+                @foreach (var h in _history)
+                {
+                    <option value="@h.Id">v@h.VerNum — @h.Name (@h.Status)</option>
+                }
+            </select>
+            <CskButton Variant="CskButtonVariant.Filled" Disabled="@_isBusy" OnClick="RunVersionComparisonAsync">
+                Compare
+            </CskButton>
+            @if (_comparisonReport != null)
+            {
+                <CskButton Variant="CskButtonVariant.Outlined" Disabled="@_isBusy" OnClick="GenerateMarkdownReportAsync">
+                    Generate Report (.md)
+                </CskButton>
+            }
+        </div>
+
+        @if (_comparisonReport != null)
+        {
+            <div class="draft-review-summary">
+                <CskBadge Text="@($"Added: {_comparisonReport.AddedCount}")" />
+                <CskBadge Text="@($"Modified: {_comparisonReport.ModifiedCount}")" />
+                <CskBadge Text="@($"Unchanged: {_comparisonReport.UnchangedCount}")" />
+                <CskBadge Text="@($"Missing: {_comparisonReport.MissingCount}")" />
+            </div>
+
+            <div class="draft-review-rows">
+                @foreach (var row in _comparisonReport.RowDiffs.Where(r => r.ChangeType != VersionedRowChangeTypeEnum.Unchanged))
+                {
+                    <div class="draft-row-card" @key="row.RowId">
+                        <div class="draft-row-header">
+                            <strong>@row.DisplayLabel</strong>
+                            <CskBadge Text="@row.ChangeType.GetDisplayName()" />
+                        </div>
+
+                        @if (row.FieldDiffs.Count > 0)
+                        {
+                            <table class="draft-diff-table">
+                                <thead>
+                                    <tr>
+                                        <th>Field</th>
+                                        <th>Left (v@_comparisonReport.LeftHeader.VerNum)</th>
+                                        <th>Right (v@_comparisonReport.RightHeader.VerNum)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var diff in row.FieldDiffs)
+                                    {
+                                        <tr>
+                                            <td>@diff.FieldName</td>
+                                            <td>@(diff.LiveValue ?? "—")</td>
+                                            <td>@(diff.DraftValue ?? "—")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(_exportedMarkdown))
+        {
+            <pre class="draft-markdown-preview">@_exportedMarkdown</pre>
+        }
+    </CskCard>
+}
+else if (_openDraft == null)
 {
     <div class="draft-create-bar">
         <CskTextInput @bind-Value="_newDraftName" Placeholder="Optional draft name (e.g., Q3 Rebaseline)" />

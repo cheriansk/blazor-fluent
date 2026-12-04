@@ -1,4 +1,6 @@
 // [NEED-HUMAN-REVIEW]
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using BlazorEnterprise.Core.Contracts;
 using BlazorEnterprise.Core.Contracts.Versioning;
@@ -13,15 +15,15 @@ using Microsoft.Extensions.Logging;
 namespace BlazorEnterprise.Persistence.Services.Versioning;
 
 /// <summary>
-/// Draft-area versioning engine managing VersionedHeaderEntity and VersionedRowEntity lifecycles.
-/// Uses Guidewire-style IEntityMatcher and IEntityCopier driven by allowlist JSON merge profiles.
+/// Generic, feature-agnostic draft-area versioning engine managing VersionedHeaderEntity and VersionedRowEntity lifecycles.
+/// Delegates domain-specific live-row operations to registered <see cref="IPersistenceVersionedEntityAdapter"/> plugins,
+/// and supports comparing any two versions (e.g., v1 vs v3) across all features via JSON merge profiles.
 /// </summary>
 public sealed class VersioningService : IVersioningService
 {
     private readonly IDbContextFactory<AppDbContext> _dbFactory;
     private readonly IMergeProfileProvider _profileProvider;
-    private readonly IEntityMatcher<CalendarEntity> _calendarMatcher;
-    private readonly IEntityCopier<CalendarEntity> _calendarCopier;
+    private readonly IEnumerable<IPersistenceVersionedEntityAdapter> _adapters;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ILogger<VersioningService> _logger;
@@ -35,20 +37,22 @@ public sealed class VersioningService : IVersioningService
     public VersioningService(
         IDbContextFactory<AppDbContext> dbFactory,
         IMergeProfileProvider profileProvider,
-        IEntityMatcher<CalendarEntity> calendarMatcher,
-        IEntityCopier<CalendarEntity> calendarCopier,
+        IEnumerable<IPersistenceVersionedEntityAdapter> adapters,
         ICurrentUser currentUser,
         IDateTimeProvider dateTimeProvider,
         ILogger<VersioningService> logger)
     {
         _dbFactory = dbFactory;
         _profileProvider = profileProvider;
-        _calendarMatcher = calendarMatcher;
-        _calendarCopier = calendarCopier;
+        _adapters = adapters;
         _currentUser = currentUser;
         _dateTimeProvider = dateTimeProvider;
         _logger = logger;
     }
+
+    private IPersistenceVersionedEntityAdapter ResolveAdapter(VersionedFeatureTypeEnum featureType) =>
+        _adapters.FirstOrDefault(a => a.CanHandle(featureType))
+        ?? throw new NotSupportedException($"No IPersistenceVersionedEntityAdapter registered for feature '{featureType}'.");
 
     public async Task<VersionedHeaderSummaryDto?> GetOpenDraftAsync(
         Guid tenantId,
@@ -136,10 +140,9 @@ public sealed class VersioningService : IVersioningService
 
         context.VersionedHeaders.Add(header);
 
-        if (featureType is VersionedFeatureTypeEnum.ProgramCalendar or VersionedFeatureTypeEnum.ProjectCalendar)
-        {
-            await PopulateCalendarDraftRowsAsync(context, header, rows, ct);
-        }
+        var adapter = ResolveAdapter(featureType);
+        var profile = _profileProvider.GetProfile(adapter.EntityTypeName);
+        await adapter.PopulateDraftRowsAsync(context, header, rows, profile, ct);
 
         context.IsTransactionScopeCommitAuthorized = true;
         try
@@ -244,48 +247,9 @@ public sealed class VersioningService : IVersioningService
             .ThenBy(r => r.Created)
             .ToListAsync(ct);
 
-        if (header.FeatureType is VersionedFeatureTypeEnum.ProgramCalendar or VersionedFeatureTypeEnum.ProjectCalendar)
-        {
-            var profile = _profileProvider.GetProfile(nameof(CalendarEntity));
-            var domainIds = draftRows.Where(r => r.DomainRowId.HasValue).Select(r => r.DomainRowId!.Value).Distinct().ToList();
-            var liveMap = await context.Calendars
-                .AsNoTracking()
-                .Where(c => domainIds.Contains(c.Id) && !c.IsDeleted)
-                .ToDictionaryAsync(c => c.Id, ct);
-
-            var results = new List<VersionedRowDiffDto>(draftRows.Count);
-            foreach (var row in draftRows)
-            {
-                using var doc = JsonDocument.Parse(row.PayloadJson);
-                var decisions = ParseDecisions(row.FieldDecisionsJson);
-                var displayLabel = DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(doc.RootElement, "Title", out var t)
-                    ? t.GetString() ?? row.EntityType
-                    : row.EntityType;
-
-                var diffs = new List<FieldDiffDto>();
-                if (row.DomainRowId.HasValue && liveMap.TryGetValue(row.DomainRowId.Value, out var liveRow) &&
-                    row.ChangeType != VersionedRowChangeTypeEnum.Missing)
-                {
-                    diffs.AddRange(_calendarCopier.ComputeDiff(liveRow, doc.RootElement, profile, decisions));
-                }
-
-                results.Add(new VersionedRowDiffDto
-                {
-                    RowId = row.Id,
-                    DomainRowId = row.DomainRowId,
-                    ParentVersionedRowId = row.ParentVersionedRowId,
-                    EntityType = row.EntityType,
-                    ChangeType = row.ChangeType,
-                    DisplayLabel = displayLabel,
-                    PayloadJson = row.PayloadJson,
-                    FieldDiffs = diffs
-                });
-            }
-
-            return results;
-        }
-
-        return [];
+        var adapter = ResolveAdapter(header.FeatureType);
+        var profile = _profileProvider.GetProfile(adapter.EntityTypeName);
+        return await adapter.ComputeDraftDiffsAsync(context, header, draftRows, profile, ct);
     }
 
     public async Task<Result<bool>> SaveFieldDecisionsAsync(
@@ -336,49 +300,10 @@ public sealed class VersioningService : IVersioningService
             .ThenBy(r => r.Created)
             .ToListAsync(ct);
 
-        var appliedCount = 0;
         var now = _dateTimeProvider.UtcNow;
-
-        if (header.FeatureType is VersionedFeatureTypeEnum.ProgramCalendar or VersionedFeatureTypeEnum.ProjectCalendar)
-        {
-            var profile = _profileProvider.GetProfile(nameof(CalendarEntity));
-            var domainIds = draftRows.Where(r => r.DomainRowId.HasValue).Select(r => r.DomainRowId!.Value).Distinct().ToList();
-            var liveMap = await context.Calendars
-                .AsTracking()
-                .Where(c => domainIds.Contains(c.Id) && !c.IsDeleted)
-                .ToDictionaryAsync(c => c.Id, ct);
-
-            var draftToDomainIdMap = new Dictionary<Guid, Guid>();
-
-            foreach (var row in draftRows)
-            {
-                if (row.ChangeType == VersionedRowChangeTypeEnum.Missing || row.ChangeType == VersionedRowChangeTypeEnum.Unchanged)
-                {
-                    if (row.DomainRowId.HasValue)
-                    {
-                        draftToDomainIdMap[row.Id] = row.DomainRowId.Value;
-                    }
-                    continue;
-                }
-
-                using var doc = JsonDocument.Parse(row.PayloadJson);
-                var decisions = ParseDecisions(row.FieldDecisionsJson);
-
-                if (row.DomainRowId.HasValue && liveMap.TryGetValue(row.DomainRowId.Value, out var liveRow))
-                {
-                    _calendarCopier.CopyApprovedFields(liveRow, doc.RootElement, profile, mergeMode, decisions);
-                    draftToDomainIdMap[row.Id] = liveRow.Id;
-                    appliedCount++;
-                }
-                else
-                {
-                    var newEntity = CreateCalendarEntityFromJson(header, row, doc.RootElement, draftToDomainIdMap, now);
-                    context.Calendars.Add(newEntity);
-                    draftToDomainIdMap[row.Id] = newEntity.Id;
-                    appliedCount++;
-                }
-            }
-        }
+        var adapter = ResolveAdapter(header.FeatureType);
+        var profile = _profileProvider.GetProfile(adapter.EntityTypeName);
+        var appliedCount = await adapter.ApplyDraftRowsAsync(context, header, draftRows, profile, mergeMode, now, ct);
 
         header.Status = VersionedHeaderStatusEnum.Finalized;
         header.FinalizedAtUtc = now;
@@ -397,8 +322,8 @@ public sealed class VersioningService : IVersioningService
             context.IsTransactionScopeCommitAuthorized = false;
         }
 
-        _logger.LogInformation("Finalized VersionedHeader {HeaderId} (Mode: {MergeMode}, Applied: {AppliedCount}).",
-            versionedHeaderId, mergeMode, appliedCount);
+        _logger.LogInformation("Finalized VersionedHeader {HeaderId} (Feature: {FeatureType}, Mode: {MergeMode}, Applied: {AppliedCount}).",
+            versionedHeaderId, header.FeatureType, mergeMode, appliedCount);
 
         return Result<int>.Success(appliedCount);
     }
@@ -476,199 +401,239 @@ public sealed class VersioningService : IVersioningService
         }).ToList();
     }
 
-    private async Task PopulateCalendarDraftRowsAsync(
-        AppDbContext context,
-        VersionedHeaderEntity header,
-        IReadOnlyList<DraftRowInputDto>? inputRows,
-        CancellationToken ct)
+    public async Task<Result<VersionComparisonReportDto>> CompareVersionsAsync(
+        Guid leftHeaderId,
+        Guid rightHeaderId,
+        CancellationToken ct = default)
     {
-        var profile = _profileProvider.GetProfile(nameof(CalendarEntity));
+        await using var context = await _dbFactory.CreateDbContextAsync(ct);
+        var leftHeader = await context.VersionedHeaders.AsNoTracking().FirstOrDefaultAsync(h => h.Id == leftHeaderId && !h.IsDeleted, ct);
+        var rightHeader = await context.VersionedHeaders.AsNoTracking().FirstOrDefaultAsync(h => h.Id == rightHeaderId && !h.IsDeleted, ct);
 
-        var liveQuery = context.Calendars
+        if (leftHeader == null || rightHeader == null)
+            return Result<VersionComparisonReportDto>.Failure("One or both selected versions could not be found.");
+
+        if (leftHeader.FeatureType != rightHeader.FeatureType)
+            return Result<VersionComparisonReportDto>.Failure("Cannot compare versions from different feature types.");
+
+        var leftRows = await context.VersionedRows
             .AsNoTracking()
-            .Where(c => c.TenantId == header.TenantId && !c.IsDeleted);
+            .Where(r => r.VersionedHeaderId == leftHeaderId && !r.IsDeleted && r.ChangeType != VersionedRowChangeTypeEnum.Missing)
+            .ToListAsync(ct);
 
-        liveQuery = header.FeatureType == VersionedFeatureTypeEnum.ProgramCalendar
-            ? liveQuery.Where(c => c.ProgramId == header.ProgramId)
-            : liveQuery.Where(c => c.ProjectId == header.ProjectId);
+        var rightRows = await context.VersionedRows
+            .AsNoTracking()
+            .Where(r => r.VersionedHeaderId == rightHeaderId && !r.IsDeleted && r.ChangeType != VersionedRowChangeTypeEnum.Missing)
+            .ToListAsync(ct);
 
-        var liveRows = await liveQuery.OrderBy(c => c.StartDate).ToListAsync(ct);
+        var entityType = rightRows.FirstOrDefault()?.EntityType ?? leftRows.FirstOrDefault()?.EntityType ?? ResolveAdapter(leftHeader.FeatureType).EntityTypeName;
+        var profile = _profileProvider.GetProfile(entityType);
 
-        if (header.Source == VersionedSourceEnum.UserEdit && (inputRows == null || inputRows.Count == 0))
+        var leftByKey = new Dictionary<string, VersionedRowEntity>(StringComparer.OrdinalIgnoreCase);
+        foreach (var lr in leftRows)
         {
-            foreach (var live in liveRows)
-            {
-                var snapshot = SerializeCalendarEntity(live);
-                var rowId = Guid.CreateVersion7();
-                context.VersionedRows.Add(new VersionedRowEntity
-                {
-                    Id = rowId,
-                    TenantId = header.TenantId,
-                    ProgramId = header.ProgramId,
-                    ProjectId = header.ProjectId,
-                    VersionedHeaderId = header.Id,
-                    EntityType = nameof(CalendarEntity),
-                    DomainRowId = live.Id,
-                    ChangeType = VersionedRowChangeTypeEnum.Unchanged,
-                    PayloadJson = snapshot,
-                    BaseSnapshotJson = snapshot,
-                    RelId = live.Id,
-                    VerNum = header.VerNum,
-                    ParentRowId = Guid.Empty
-                });
-            }
-            return;
+            var key = ComputeRowIdentityKey(lr, profile);
+            leftByKey[key] = lr;
         }
 
-        var matchedLiveIds = new HashSet<Guid>();
+        var matchedLeftKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var diffs = new List<VersionedRowDiffDto>();
+        int added = 0, modified = 0, unchanged = 0, missing = 0;
 
-        foreach (var input in inputRows ?? [])
+        foreach (var rr in rightRows)
         {
-            using var doc = JsonDocument.Parse(input.PayloadJson);
-            CalendarEntity? matchedLive = null;
+            var key = ComputeRowIdentityKey(rr, profile);
+            using var rightDoc = JsonDocument.Parse(rr.PayloadJson);
+            var label = ExtractDisplayLabel(rightDoc.RootElement, rr.EntityType);
 
-            if (input.DomainRowId.HasValue)
+            if (leftByKey.TryGetValue(key, out var matchedLeft))
             {
-                matchedLive = liveRows.FirstOrDefault(l => l.Id == input.DomainRowId.Value);
-            }
-            matchedLive ??= liveRows.FirstOrDefault(l => !matchedLiveIds.Contains(l.Id) && _calendarMatcher.IsMatch(l, doc.RootElement, profile));
+                matchedLeftKeys.Add(key);
+                using var leftDoc = JsonDocument.Parse(matchedLeft.PayloadJson);
+                var fieldDiffs = ComputeJsonToJsonDiff(leftDoc.RootElement, rightDoc.RootElement, profile);
 
-            var rowId = input.RowId ?? Guid.CreateVersion7();
-            VersionedRowChangeTypeEnum changeType;
-            string? baseSnapshot = null;
+                var changeType = fieldDiffs.Count > 0 ? VersionedRowChangeTypeEnum.Modified : VersionedRowChangeTypeEnum.Unchanged;
+                if (changeType == VersionedRowChangeTypeEnum.Modified) modified++; else unchanged++;
 
-            if (matchedLive != null)
-            {
-                matchedLiveIds.Add(matchedLive.Id);
-                baseSnapshot = SerializeCalendarEntity(matchedLive);
-                var diffs = _calendarCopier.ComputeDiff(matchedLive, doc.RootElement, profile);
-                changeType = diffs.Count > 0 ? VersionedRowChangeTypeEnum.Modified : VersionedRowChangeTypeEnum.Unchanged;
+                diffs.Add(new VersionedRowDiffDto
+                {
+                    RowId = rr.Id,
+                    DomainRowId = rr.DomainRowId,
+                    ParentVersionedRowId = rr.ParentVersionedRowId,
+                    EntityType = rr.EntityType,
+                    ChangeType = changeType,
+                    DisplayLabel = label,
+                    PayloadJson = rr.PayloadJson,
+                    FieldDiffs = fieldDiffs
+                });
             }
             else
             {
-                changeType = VersionedRowChangeTypeEnum.Added;
+                added++;
+                diffs.Add(new VersionedRowDiffDto
+                {
+                    RowId = rr.Id,
+                    DomainRowId = rr.DomainRowId,
+                    ParentVersionedRowId = rr.ParentVersionedRowId,
+                    EntityType = rr.EntityType,
+                    ChangeType = VersionedRowChangeTypeEnum.Added,
+                    DisplayLabel = label,
+                    PayloadJson = rr.PayloadJson,
+                    FieldDiffs = []
+                });
             }
-
-            context.VersionedRows.Add(new VersionedRowEntity
-            {
-                Id = rowId,
-                TenantId = header.TenantId,
-                ProgramId = header.ProgramId,
-                ProjectId = header.ProjectId,
-                VersionedHeaderId = header.Id,
-                EntityType = nameof(CalendarEntity),
-                DomainRowId = matchedLive?.Id,
-                ParentVersionedRowId = input.ParentDraftRowId,
-                ChangeType = changeType,
-                PayloadJson = input.PayloadJson,
-                BaseSnapshotJson = baseSnapshot,
-                RelId = matchedLive?.Id ?? rowId,
-                VerNum = header.VerNum,
-                ParentRowId = Guid.Empty
-            });
         }
 
-        // Delete semantics for file imports: live rows absent from the import are marked as Missing
-        foreach (var live in liveRows)
+        foreach (var lr in leftRows)
         {
-            if (matchedLiveIds.Contains(live.Id)) continue;
-            var snapshot = SerializeCalendarEntity(live);
-            var rowId = Guid.CreateVersion7();
-            context.VersionedRows.Add(new VersionedRowEntity
+            var key = ComputeRowIdentityKey(lr, profile);
+            if (matchedLeftKeys.Contains(key)) continue;
+
+            using var leftDoc = JsonDocument.Parse(lr.PayloadJson);
+            missing++;
+            diffs.Add(new VersionedRowDiffDto
             {
-                Id = rowId,
-                TenantId = header.TenantId,
-                ProgramId = header.ProgramId,
-                ProjectId = header.ProjectId,
-                VersionedHeaderId = header.Id,
-                EntityType = nameof(CalendarEntity),
-                DomainRowId = live.Id,
+                RowId = lr.Id,
+                DomainRowId = lr.DomainRowId,
+                ParentVersionedRowId = lr.ParentVersionedRowId,
+                EntityType = lr.EntityType,
                 ChangeType = VersionedRowChangeTypeEnum.Missing,
-                PayloadJson = snapshot,
-                BaseSnapshotJson = snapshot,
-                RelId = live.Id,
-                VerNum = header.VerNum,
-                ParentRowId = Guid.Empty
+                DisplayLabel = ExtractDisplayLabel(leftDoc.RootElement, lr.EntityType),
+                PayloadJson = lr.PayloadJson,
+                FieldDiffs = []
             });
         }
-    }
 
-    private static CalendarEntity CreateCalendarEntityFromJson(
-        VersionedHeaderEntity header,
-        VersionedRowEntity row,
-        JsonElement payload,
-        IReadOnlyDictionary<Guid, Guid> draftToDomainIdMap,
-        DateTime now)
-    {
-        var title = DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(payload, "Title", out var t)
-            ? t.GetString() ?? "Untitled"
-            : "Untitled";
-
-        var startDate = DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(payload, "StartDate", out var sd) &&
-                        DateTime.TryParse(sd.GetString(), out var parsedSd)
-            ? DateTime.SpecifyKind(parsedSd, DateTimeKind.Utc)
-            : now.Date;
-
-        DateTime? endDate = DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(payload, "EndDate", out var ed) &&
-                            ed.ValueKind == JsonValueKind.String &&
-                            DateTime.TryParse(ed.GetString(), out var parsedEd)
-            ? DateTime.SpecifyKind(parsedEd, DateTimeKind.Utc)
-            : null;
-
-        var entryType = CalendarEntryTypeEnum.Timeline;
-        if (DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(payload, "EntryType", out var et))
+        var report = new VersionComparisonReportDto
         {
-            entryType = (et.ValueKind == JsonValueKind.String ? et.GetString() : et.ToString()).ToEnum(CalendarEntryTypeEnum.Timeline);
-        }
-
-        var status = CalendarEntryStatusEnum.New;
-        if (DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(payload, "Status", out var st))
-        {
-            status = (st.ValueKind == JsonValueKind.String ? st.GetString() : st.ToString()).ToEnum(CalendarEntryStatusEnum.New);
-        }
-
-        var ownerEmails = DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(payload, "OwnerEmails", out var oe)
-            ? oe.GetString()
-            : null;
-
-        Guid? parentTimelineId = null;
-        if (row.ParentVersionedRowId.HasValue && draftToDomainIdMap.TryGetValue(row.ParentVersionedRowId.Value, out var resolvedParentId))
-        {
-            parentTimelineId = resolvedParentId;
-        }
-
-        return new CalendarEntity
-        {
-            Id = Guid.CreateVersion7(),
-            TenantId = header.TenantId,
-            ProgramId = header.ProgramId,
-            ProjectId = header.ProjectId,
-            ParentTimelineId = parentTimelineId,
-            Title = title,
-            StartDate = startDate,
-            EndDate = endDate,
-            EntryType = entryType,
-            Status = status,
-            OwnerEmails = ownerEmails
+            LeftHeader = await BuildHeaderSummaryAsync(context, leftHeader, ct),
+            RightHeader = await BuildHeaderSummaryAsync(context, rightHeader, ct),
+            AddedCount = added,
+            ModifiedCount = modified,
+            UnchangedCount = unchanged,
+            MissingCount = missing,
+            RowDiffs = diffs
         };
+
+        return Result<VersionComparisonReportDto>.Success(report);
     }
 
-    private static string SerializeCalendarEntity(CalendarEntity entity) =>
-        JsonSerializer.Serialize(new
-        {
-            entity.Title,
-            StartDate = entity.StartDate.ToString("O"),
-            EndDate = entity.EndDate?.ToString("O"),
-            EntryType = entity.EntryType.ToString(),
-            Status = entity.Status.ToString(),
-            entity.OwnerEmails,
-            entity.Comments
-        }, JsonOptions);
+    public async Task<Result<string>> ExportComparisonMarkdownAsync(
+        Guid leftHeaderId,
+        Guid rightHeaderId,
+        CancellationToken ct = default)
+    {
+        var cmpResult = await CompareVersionsAsync(leftHeaderId, rightHeaderId, ct);
+        if (!cmpResult.Succeeded || cmpResult.Data == null)
+            return Result<string>.Failure(cmpResult.Errors);
 
-    private static Dictionary<string, bool>? ParseDecisions(string? json) =>
-        string.IsNullOrWhiteSpace(json)
-            ? null
-            : JsonSerializer.Deserialize<Dictionary<string, bool>>(json, JsonOptions);
+        var r = cmpResult.Data;
+        var sb = new StringBuilder();
+        sb.AppendLine($"# Version Comparison Report — {r.LeftHeader.FeatureType}");
+        sb.AppendLine();
+        sb.AppendLine($"- **Left (Baseline)**: v{r.LeftHeader.VerNum} — {r.LeftHeader.Name} ({r.LeftHeader.Status})");
+        sb.AppendLine($"- **Right (Target)**: v{r.RightHeader.VerNum} — {r.RightHeader.Name} ({r.RightHeader.Status})");
+        sb.AppendLine();
+        sb.AppendLine("## Summary");
+        sb.AppendLine("| Change Type | Count |");
+        sb.AppendLine("| :--- | :---: |");
+        sb.AppendLine($"| Added | {r.AddedCount} |");
+        sb.AppendLine($"| Modified | {r.ModifiedCount} |");
+        sb.AppendLine($"| Unchanged | {r.UnchangedCount} |");
+        sb.AppendLine($"| Missing / Removed | {r.MissingCount} |");
+        sb.AppendLine();
+
+        var changedRows = r.RowDiffs.Where(x => x.ChangeType != VersionedRowChangeTypeEnum.Unchanged).ToList();
+        if (changedRows.Count > 0)
+        {
+            sb.AppendLine("## Detailed Differences");
+            sb.AppendLine("| Item | Change | Field | Left Value | Right Value |");
+            sb.AppendLine("| :--- | :--- | :--- | :--- | :--- |");
+            foreach (var row in changedRows)
+            {
+                if (row.FieldDiffs.Count == 0)
+                {
+                    sb.AppendLine($"| {row.DisplayLabel} | {row.ChangeType} | — | — | — |");
+                }
+                else
+                {
+                    foreach (var fd in row.FieldDiffs)
+                    {
+                        sb.AppendLine($"| {row.DisplayLabel} | {row.ChangeType} | {fd.FieldName} | {fd.LiveValue ?? "—"} | {fd.DraftValue ?? "—"} |");
+                    }
+                }
+            }
+        }
+
+        return Result<string>.Success(sb.ToString());
+    }
+
+    private static string ComputeRowIdentityKey(VersionedRowEntity row, VersioningMergeProfile profile)
+    {
+        if (row.DomainRowId.HasValue && row.DomainRowId.Value != Guid.Empty)
+            return $"DOM:{row.DomainRowId.Value:N}";
+
+        using var doc = JsonDocument.Parse(row.PayloadJson);
+        if (profile.MatchKeys.Count > 0)
+        {
+            var parts = profile.MatchKeys.Select(k =>
+                DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(doc.RootElement, k, out var val)
+                    ? NormalizeJsonString(val)
+                    : string.Empty);
+            return "KEY:" + string.Join("|", parts);
+        }
+
+        return $"REL:{row.RelId:N}";
+    }
+
+    private static List<FieldDiffDto> ComputeJsonToJsonDiff(JsonElement left, JsonElement right, VersioningMergeProfile profile)
+    {
+        var diffs = new List<FieldDiffDto>();
+        foreach (var field in profile.CompareAndOverwrite)
+        {
+            var hasLeft = DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(left, field, out var leftVal);
+            var hasRight = DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(right, field, out var rightVal);
+            if (!hasLeft && !hasRight) continue;
+
+            var leftStr = hasLeft ? NormalizeJsonString(leftVal) : null;
+            var rightStr = hasRight ? NormalizeJsonString(rightVal) : null;
+
+            if (!string.Equals(leftStr, rightStr, StringComparison.OrdinalIgnoreCase))
+            {
+                diffs.Add(new FieldDiffDto
+                {
+                    FieldName = field,
+                    LiveValue = leftStr,
+                    DraftValue = rightStr,
+                    IsApproved = false
+                });
+            }
+        }
+        return diffs;
+    }
+
+    private static string? NormalizeJsonString(JsonElement el)
+    {
+        if (el.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
+        var raw = el.ValueKind == JsonValueKind.String ? el.GetString() : el.ToString();
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dt))
+            return dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return raw.Trim();
+    }
+
+    private static string ExtractDisplayLabel(JsonElement root, string fallback)
+    {
+        foreach (var candidate in new[] { "Title", "Name", "Code" })
+        {
+            if (DefaultJsonEntityMatcher<CalendarEntity>.TryGetJsonPropertyIgnoreCase(root, candidate, out var val) &&
+                val.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(val.GetString()))
+            {
+                return val.GetString()!;
+            }
+        }
+        return fallback;
+    }
 
     private static async Task<VersionedHeaderSummaryDto> BuildHeaderSummaryAsync(
         AppDbContext context,

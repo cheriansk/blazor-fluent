@@ -86,4 +86,21 @@ public interface IVersioningService
         Guid? programId = null,
         Guid? projectId = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Compares any two VersionedHeaderEntity snapshots (e.g., v1 Finalized vs v3 Finalized, or Finalized vs Open Draft)
+    /// using the entity's allowlist JSON merge profile (matchKeys + compareAndOverwrite).
+    /// </summary>
+    Task<Result<VersionComparisonReportDto>> CompareVersionsAsync(
+        Guid leftHeaderId,
+        Guid rightHeaderId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Generates a Markdown summary report comparing two VersionedHeaderEntity snapshots.
+    /// </summary>
+    Task<Result<string>> ExportComparisonMarkdownAsync(
+        Guid leftHeaderId,
+        Guid rightHeaderId,
+        CancellationToken ct = default);
 }
