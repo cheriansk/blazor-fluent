@@ -10,7 +10,7 @@ namespace BlazorEnterprise.Core.Domain.Tasks;
 /// Can be scoped to Program or Project levels.
 /// Implements <see cref="IMilestoneLinkedEntity"/> for optional milestone association.
 /// </summary>
-public class IssueEntity : RAIDTaskEntity
+public class IssueEntity : RAIDTaskEntity, IUnversionedEntity
 {
 
     /// <summary>

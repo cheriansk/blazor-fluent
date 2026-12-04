@@ -5,7 +5,7 @@ namespace BlazorEnterprise.Core.Domain.Tasks;
 /// Mapped via EF Core TPC to table 'tasks.WorkflowTasks'.
 /// WorkflowId and WorkflowStepOrder are mandatory and not nullable.
 /// </summary>
-public class WorkflowTaskEntity : TaskEntity
+public class WorkflowTaskEntity : TaskEntity, BlazorEnterprise.Core.Domain.Base.IUnversionedEntity
 {
     /// <summary>
     /// Foreign key referencing the governing workflow pipeline.

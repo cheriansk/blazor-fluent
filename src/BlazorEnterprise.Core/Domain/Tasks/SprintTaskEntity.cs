@@ -7,7 +7,7 @@ namespace BlazorEnterprise.Core.Domain.Tasks;
 /// Mapped via EF Core TPC to table 'tasks.SprintTasks'.
 /// SprintId is mandatory and not nullable.
 /// </summary>
-public class SprintTaskEntity : TaskEntity
+public class SprintTaskEntity : TaskEntity, BlazorEnterprise.Core.Domain.Base.IUnversionedEntity
 {
     /// <summary>
     /// Foreign key referencing the assigned sprint iteration.

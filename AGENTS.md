@@ -214,6 +214,7 @@ Every concrete entity in `BlazorEnterprise.Core` MUST implement **exactly one** 
 1. **`IUnversionedEntity`** (empty marker): Standard domain entities that do not participate in versioning (e.g., `TenantEntity`, `ProjectEntity`, `VersionedHeaderEntity`).
 2. **`IVersionedEntity`** (empty marker): Domain entities enrolled in the versioning framework (e.g., `CalendarEntity`). They **always store 1 live row per record** with **zero version columns** so all queries, rollups, health calculations, and RLS policies read live data directly.
 3. **`IVersionableEntity`** (`RelId`, `VerNum`, `ParentRowId`, `SetVersionNumber(int)`): Implemented **exclusively** by the intermediate draft row table `VersionedRowEntity`.
+- **Abstract Base Entities Must Not Declare a Versioning Marker**: Abstract base classes (`BaseCalendarEntity`, `BaseTaskEntity`, `TaskEntity`, `RAIDTaskEntity`) must **not** declare `IUnversionedEntity` or `IVersionedEntity` (`TG008` skips abstract classes). Each **concrete** subclass explicitly declares `IUnversionedEntity` or `IVersionedEntity` so sibling concrete entities can independently opt into versioning.
 - **No Cross-Boundary FKs (`TG008`)**: An `IUnversionedEntity` cannot have a navigation/FK to an `IVersionedEntity` or `IVersionableEntity` and vice versa. `VersionedRowEntity` therefore links to `VersionedHeaderEntity` (`VersionedHeaderId`) and live domain rows (`DomainRowId`) via **soft `Guid`s** (no EF navigation properties across boundaries).
 
 ### B. Entity, Interface & Class Map

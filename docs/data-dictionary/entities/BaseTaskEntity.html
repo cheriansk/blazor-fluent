@@ -9,7 +9,6 @@
 <a class="badge badge-base" href="ProjectScopedEntity.html">Base: ProjectScopedEntity</a>
 <a class="badge badge-base" style="background:#004b50;" href="IScheduledWorkEntity.html">Implements: IScheduledWorkEntity</a>
 <a class="badge badge-base" style="background:#004b50;" href="ISoftDeletableEntity.html">Implements: ISoftDeletableEntity</a>
-<a class="badge badge-base" style="background:#004b50;" href="IUnversionedEntity.html">Implements: IUnversionedEntity</a>
 </div></div>
 <div style="display:flex; gap:8px;">
 <a href="../diagram.html" class="nav-tab active" style="display:inline-block; background:var(--primary); color:#fff; padding:6px 12px; border-radius:4px; text-decoration:none; font-weight:600; font-size:12px;">🗺️ Full ER Diagram &rarr;</a>
@@ -45,14 +44,11 @@ erDiagram
     }
     ISoftDeletableEntity {
     }
-    IUnversionedEntity {
-    }
     ProjectScopedEntity {
     }
     ProjectScopedEntity ||--|| BaseTaskEntity : "extends"
     IScheduledWorkEntity ||--o{ BaseTaskEntity : "implements"
     ISoftDeletableEntity ||--o{ BaseTaskEntity : "implements"
-    IUnversionedEntity ||--o{ BaseTaskEntity : "implements"
 </pre></div>
 </div>
 <div class="card">
@@ -137,9 +133,6 @@ classDiagram
     class ISoftDeletableEntity {
         <<interface>>
     }
-    class IUnversionedEntity {
-        <<interface>>
-    }
     class ProgramScopedEntity {
         <<abstract>>
     }
@@ -154,7 +147,6 @@ classDiagram
     IEffectiveDatedEntity <|-- IScheduledWorkEntity : extends
     IScheduledWorkEntity <|.. BaseTaskEntity : implements
     ISoftDeletableEntity <|.. BaseTaskEntity : implements
-    IUnversionedEntity <|.. BaseTaskEntity : implements
     ProgramScopedEntity <|-- ProjectScopedEntity : extends
     ProjectScopedEntity <|-- BaseTaskEntity : extends
     TenantScopedEntity <|-- ProgramScopedEntity : extends
@@ -165,7 +157,6 @@ const activeEntityRels = [
     { parent: 'ProjectScopedEntity', child: 'BaseTaskEntity', label: 'extends' },
     { parent: 'IScheduledWorkEntity', child: 'BaseTaskEntity', label: 'implements' },
     { parent: 'ISoftDeletableEntity', child: 'BaseTaskEntity', label: 'implements' },
-    { parent: 'IUnversionedEntity', child: 'BaseTaskEntity', label: 'implements' },
 ];
 const entityLookup = {
     'AuditRecordEntity': 'AuditRecordEntity.html',
