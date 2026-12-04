@@ -90,7 +90,7 @@ All code is governed at compile time by `TemplateGuard.Analyzers`:
   1. Inherit `TenantAuditableEntity` (tenant-scoped), `AuditableEntity` (host-wide), or `BaseEntity`.
   2. Implement tenancy boundary: `ITenantEntity` or `IGlobalEntity`.
   3. Implement **exactly one** deletion lifecycle marker: `ISoftDeletableEntity`, `IHardDeletableEntity`, or `IImmutableEntity`.
-  4. Implement **exactly one** versioning marker: `IUnversionedEntity` (empty — non-versioned domain entities), `IVersionedEntity` (empty — domain entities enrolled in the Draft-Area Versioning Framework, always **1 live row per record** with zero version columns), or `IVersionableEntity` (`VersionedRowEntity` carrying `RelId`, `VerNum`, `ParentRowId`, `SetVersionNumber`). Drafts are grouped by `VersionedHeaderEntity` (at most 1 `Open` draft per scope, self-service approval, 4-year retention), diffed/merged via Guidewire-style `IEntityMatcher<T>` / `IEntityCopier<T>` driven by allowlist JSON profiles (`matchKeys`, `compareAndOverwrite`), and absent import rows are marked `Missing` (never auto-deleted).
+  4. Implement **exactly one** versioning marker: `IUnversionedEntity` (empty — non-versioned domain entities), `IVersionedEntity` (empty — domain entities enrolled in the Draft-Area Versioning Framework, always **1 live row per record** with zero version columns), or `IVersionableEntity` (`VersionedRowEntity` carrying `RelId`, `VerNum`, `ParentRowId`, `SetVersionNumber`). Drafts are grouped by `VersionedHeaderEntity` (at most 1 `Open` draft per scope, self-service approval, 4-year retention), diffed/merged via `IEntityMatcher<T>` / `IEntityCopier<T>` driven by allowlist JSON profiles (`matchKeys`, `compareAndOverwrite`), and absent import rows are marked `Missing` (never auto-deleted). See **Section 10** for the full architecture and enrollment checklist.
   5. **Same-Marker Child Inheritance**: If a child entity extends a parent entity, it MUST keep the same versioning marker as its parent (no mixing).
   6. **No Cross-Boundary FKs / Collections**: An `IUnversionedEntity` cannot reference `IVersionedEntity` / `IVersionableEntity` via foreign key or navigation collection, and vice versa.
   7. If implementing `IProjectScopedEntity`, MUST also implement `ITenantEntity`.
@@ -187,9 +187,9 @@ Every file import batch MUST follow this exact end-to-end design and runtime lif
      - `.xlsx`: 1 row per Excel sheet.
      - `.txt` / `.csv`: 1 row per file (`{"Lines": [...]}` without delimiter splitting).
      - `.docx`: 1 row per file (`{"Paragraphs": [...], "Tables": [...]}`).
-     - `.zip`: Extract in Stage 1 using `ZipExtractionRule` and write 1 `StagedImportEntity` row per inner file (`OriginalFileName` = relative path inside the archive).
+     - `.zip`: Extract in Stage 1 using `ZipExtractionRule` and write 1 `StagedFileImportEntity` row per inner file (`OriginalFileName` = relative path inside the archive).
 4. **Stage 2a — AI / Document Parsing (`.docx` / unstructured files only, `BlazorEnterprise.Jobs`)**:
-   - `DocumentParsingService` / `DocumentParsingJobHandler` reads raw JSON from `staging.StagedImports`, extracts structured fields, and writes `app.DocumentParsingResults` (`Status = PendingReview`).
+   - `DocumentParsingService` / `DocumentParsingJobHandler` reads raw JSON from `staging.StagedFileImports`, extracts structured fields, and writes `app.DocumentParsingResults` (`Status = PendingReview`).
 5. **Pre-API Generic Schema Validation (`StagedSchemaValidator` in `BlazorEnterprise.Shared` → `Jobs`)**:
    - `StagedSchemaValidator` runs in `Jobs` **before** calling the Cloud API (for both non-extracted tabular/delimited files and extracted `.docx` files) to check required sheets/columns, not-null/not-empty values, and basic data types.
    - Failures emit unified `FileValidationError(SheetName, RowIndex, ColumnName, ErrorMessage, AttemptedValue)` and halt before the API call.
@@ -197,9 +197,55 @@ Every file import batch MUST follow this exact end-to-end design and runtime lif
    - Create `<Name>CloudProcessor : BaseCloudProcessor` in `BlazorEnterprise.RulesEngine/BatchProcessing/Processors/` and register it in `BlazorEnterprise.Api/Program.cs` (`AddSingleton<BaseCloudProcessor, <Name>CloudProcessor>()`).
    - Keep **only** file-specific business validations and proprietary transforms in `BaseCloudProcessor`, returning `ProcessBatchRespDto` with `ProcessedDomainRowDto[]` (or `FileValidationError[]`).
 7. **Local Domain Commit (`BlazorEnterprise.Jobs`)**:
-   - Create `<Name>BatchDomainCommitter : IBatchDomainCommitter` in `BlazorEnterprise.Jobs/FileImports/Committers/` to persist `ProcessedDomainRowDto[]` into PostgreSQL and mark `staging.StagedImports` rows `IsProcessed = true, Status = "Processed"`.
+   - Create `<Name>BatchDomainCommitter : IBatchDomainCommitter` in `BlazorEnterprise.Jobs/FileImports/Committers/` to persist `ProcessedDomainRowDto[]` (or emit into `IVersioningService.CreateDraftAsync(...)` for `IVersionedEntity` features) and mark `staging.StagedFileImports` rows `IsProcessed = true, Status = "Processed"`.
 8. **Import Status UI (`FileImportPage.razor`)**:
-   - Imported file names are clickable and open a `<CskDialog>` showing overall file status (`Imported`, `Staged`, `Stage Failed`, `Processed`, `Process Failed`) and per-staged-entry status from `staging.StagedImports`.
+   - Imported file names are clickable and open a `<CskDialog>` showing overall file status (`Imported`, `Staged`, `Stage Failed`, `Processed`, `Process Failed`) and per-staged-entry status from `staging.StagedFileImports`.
 9. **Fail-Closed DB Persistence & Actionable Validation Tracking**:
    - **Never Hardcode Required DB Fields**: When persisting to PostgreSQL, required fields must never be hardcoded or silently defaulted. If a required field is missing, fail closed, log a structured error with `CorrelationId` for administrators, and require explicit user validation.
    - **Track All Batch & API Validation Errors**: All data validation errors during batch staging (`Jobs`) and Stage 2b (`Api` / `RulesEngine`) must be checked and tracked as unified `FileValidationError` items (`ImportFiles.ValidationErrorsJson` / `DocumentParsingResults`) so the user can review, fix, re-import, and re-run.
+
+---
+
+## 🔄 10. Draft-Area Versioning & Comparison Framework (Authoritative Implementation Guide)
+All versioned features (both **File Import** and **On-Screen User Edit** scenarios) MUST use the centralized **Draft-Area Versioning Framework**. Never add version columns (`VerNum`, `RelId`, `ParentRowId`, `RevisionHeaderId`) directly to domain entities.
+
+### A. Three Marker Interfaces (`IMarkerEntity.cs` + `TG008`)
+Every concrete entity in `BlazorEnterprise.Core` MUST implement **exactly one** of these three markers:
+1. **`IUnversionedEntity`** (empty marker): Standard domain entities that do not participate in versioning (e.g., `TenantEntity`, `ProjectEntity`, `VersionedHeaderEntity`).
+2. **`IVersionedEntity`** (empty marker): Domain entities enrolled in the versioning framework (e.g., `CalendarEntity`). They **always store 1 live row per record** with **zero version columns** so all queries, rollups, health calculations, and RLS policies read live data directly.
+3. **`IVersionableEntity`** (`RelId`, `VerNum`, `ParentRowId`, `SetVersionNumber(int)`): Implemented **exclusively** by the intermediate draft row table `VersionedRowEntity`.
+- **No Cross-Boundary FKs (`TG008`)**: An `IUnversionedEntity` cannot have a navigation/FK to an `IVersionedEntity` or `IVersionableEntity` and vice versa. `VersionedRowEntity` therefore links to `VersionedHeaderEntity` (`VersionedHeaderId`) and live domain rows (`DomainRowId`) via **soft `Guid`s** (no EF navigation properties across boundaries).
+
+### B. Entity, Interface & Class Map
+| Layer | Type | Role |
+| :--- | :--- | :--- |
+| `Shared` | `VersioningTypes.cs` | Enums: `VersionedFeatureTypeEnum`, `VersionedSourceEnum` (`FileImport`, `UserEdit`), `VersionedHeaderStatusEnum` (`Open`, `Finalized`, `Discarded`), `VersionedRowChangeTypeEnum` (`Added`, `Modified`, `Unchanged`, `Missing`), `MergeModeEnum` (`OverwriteAll`, `MergeOneByOne`). |
+| `Core` | `VersionedHeaderEntity` (`IUnversionedEntity`) | Lightweight 3NF batch/draft pointer in `app.VersionedHeaders`. Holds `FeatureType`, `ScopeLevel`, `ProgramId?`, `ProjectId?`, `Source`, `SourceImportFileId?`, `SourceStagedImportId?`, optional `Name` (for `UserEdit` only — `FileImport` resolves `OriginalFileName` from `ImportFileEntity`), `OwnerUserId`, monotonic `VerNum`, `Status`, `FinalizedAtUtc?`, `FinalizedBy?`, `RetentionUntilUtc?`. Filtered unique index enforces **at most 1 `Open` draft per scope**. |
+| `Core` | `VersionedRowEntity` (`IVersionableEntity`) | Intermediate draft row in `app.VersionedRows`. Holds `VersionedHeaderId` (soft Guid), `EntityType`, `DomainRowId?` (null = new row), `ParentVersionedRowId?` (parent-before-child ordering), `ChangeType`, `PayloadJson` (`jsonb`), `BaseSnapshotJson` (`jsonb`), `FieldDecisionsJson` (`jsonb`), plus `RelId`, `VerNum`, `ParentRowId`. |
+| `Core` | `IMergeProfileProvider` | Loads per-entity allowlist rules (`VersioningMergeProfile`: `MatchKeys`, `CompareAndOverwrite`). |
+| `Core` | `IEntityMatcher<TDomain>` | Determines whether a draft `PayloadJson` matches an existing live `TDomain` row. |
+| `Core` | `IEntityCopier<TDomain>` | Computes `FieldDiffDto` diffs and selectively copies approved fields from `PayloadJson` into `TDomain`. |
+| `Core` | `IVersioningService` | Public contract: `GetOpenDraftAsync`, `CreateDraftAsync`, `SaveDraftRowsAsync`, `GetDraftRowDiffsAsync`, `SaveFieldDecisionsAsync`, `FinalizeDraftAsync`, `DiscardDraftAsync`, `GetDraftHistoryAsync`, `CompareVersionsAsync`, `ExportComparisonMarkdownAsync`. |
+| `Persistence` | `VersioningMergeProfiles.json` + `JsonMergeProfileProvider` | Per-entity **fail-closed allowlist** JSON config (`matchKeys` + `compareAndOverwrite` only). Any property not listed in `compareAndOverwrite` (e.g., `Comments`, `Description`, audit fields) is **automatically ignored** and never overwritten. |
+| `Persistence` | `DefaultJsonEntityMatcher<T>` & `DefaultJsonEntityCopier<T>` | Default JSON-driven matcher and copier registered as open generics in DI; any entity needing custom matching/copying can register a specialized implementation. |
+| `Persistence` | `IPersistenceVersionedEntityAdapter` | Plugin interface decoupling `VersioningService` from specific domain tables (`CanHandle`, `EntityTypeName`, `PopulateDraftRowsAsync`, `ComputeDraftDiffsAsync`, `ApplyDraftRowsAsync`). Pilot implementation: `CalendarVersionedEntityAdapter`. |
+| `Persistence` | `VersioningService` | Feature-agnostic engine orchestrating all draft lifecycles, single-transaction finalization, version-to-version JSON comparison (`CompareVersionsAsync`), and Markdown report export (`ExportComparisonMarkdownAsync`). |
+| `Web` | `VersionedDraftReviewComp.razor` / `.cs` / `.css` | Reusable native `Csk*` component supporting both **Draft & Apply** (Create Draft, Save Draft Edits, field-by-field checkboxes, Overwrite All, Merge 1-by-1, Discard) and **Compare Versions** (Left vs. Right version pickers + read-only diff + Generate Report `.md`). |
+
+### C. Non-Negotiable Behavioral Rules
+1. **Single Open Draft**: At most **1 `Open` draft** per `(TenantId, FeatureType, ProgramId, ProjectId)` (enforced in both `VersioningService.CreateDraftAsync` and PostgreSQL filtered unique index `UX_VersionedHeaders_OneOpenDraftPerScope`).
+2. **Self-Service Approval**: Whoever imports the file or creates the draft reviews and activates it (`Open → Finalized` or `Discarded`).
+3. **Continuous On-Screen Editing (`UserEdit`)**: Creating a `UserEdit` draft snapshots live rows into `VersionedRowEntity`. Users may edit and save (`SaveDraftRowsAsync`) repeatedly without touching live domain rows until they click **Activate**.
+4. **Delete Semantics (`Missing`)**: Live domain rows absent from a re-import are classified as `VersionedRowChangeTypeEnum.Missing` — **never auto-deleted** on finalize.
+5. **Merge Modes**: On finalize, the user chooses either `MergeModeEnum.OverwriteAll` (copies all `compareAndOverwrite` fields) or `MergeModeEnum.MergeOneByOne` (copies only fields explicitly approved in `FieldDecisionsJson`).
+6. **4-Year Retention**: Finalizing sets `RetentionUntilUtc = FinalizedAtUtc.AddYears(4)`.
+7. **3NF Pointer Rule**: Never duplicate `ImportFileEntity.OriginalFileName` into `VersionedHeaderEntity.Name` for `FileImport` drafts; pass `name: null` and `sourceImportFileId` so display names resolve from `ImportFileEntity`.
+
+### D. Step-by-Step Checklist to Enroll a New Versioned Feature
+1. **Mark the domain entity** with `IVersionedEntity` (replacing `IUnversionedEntity`) — do **not** add any version columns to it.
+2. **Add the feature** to `VersionedFeatureTypeEnum` in `BlazorEnterprise.Shared/DataListTypes/VersioningTypes.cs`.
+3. **Add its allowlist profile** (`matchKeys` and `compareAndOverwrite`) to `src/BlazorEnterprise.Persistence/Services/Versioning/VersioningMergeProfiles.json`.
+4. **Implement `IPersistenceVersionedEntityAdapter`** (e.g., `<Feature>VersionedEntityAdapter`) in `BlazorEnterprise.Persistence/Services/Versioning/` using `IEntityMatcher<TDomain>` and `IEntityCopier<TDomain>`, and register it in `PersistenceExtensions.cs`.
+5. **For File Imports**: In `<Feature>BatchDomainCommitter`, call `IVersioningService.CreateDraftAsync(..., VersionedSourceEnum.FileImport, name: null, rows: ..., sourceImportFileId: file.Id)` instead of writing directly to the live domain table.
+6. **For UI**: Embed `<VersionedDraftReviewComp FeatureType="..." ScopeLevel="..." ProgramId="..." ProjectId="..." />` on the feature's screen to automatically get Draft Review, On-Screen Draft Editing, Version-to-Version Comparison, and Markdown Report export.
+7. **Add Tests**: Add unit tests in `BlazorEnterprise.Persistence.Tests/Versioning/` verifying 1-open-draft enforcement, ignored-field protection, `Missing` detection, `OverwriteAll` vs `MergeOneByOne`, and `CompareVersionsAsync`.
